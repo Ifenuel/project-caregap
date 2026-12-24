@@ -22,7 +22,12 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 def main() -> None:
     dim_state = read_csv(DATA_DIR / "dim_state.csv")
     dim_lga = read_csv(DATA_DIR / "dim_lga.csv")
+    # dim_facility.csv is canonical; optional shards must reproduce it exactly.
     dim_facility = read_csv(DATA_DIR / "dim_facility.csv")
+    part_files = sorted(DATA_DIR.glob("dim_facility_part*.csv"))
+    shard_rows: list[dict[str, str]] = []
+    for pf in part_files:
+        shard_rows.extend(read_csv(pf))
     dim_population = read_csv(DATA_DIR / "dim_population.csv")
     fact_state = read_csv(DATA_DIR / "fact_state_health.csv")
     fact_snap = read_csv(DATA_DIR / "fact_facility_snapshot.csv")
@@ -67,21 +72,150 @@ def main() -> None:
     add_check("no_duplicate_facility_ids", len(fids) == len(set(fids)) and all(fids), f"{len(fids)} rows, {len(set(fids))} unique IDs")
     add_check("facility_snapshot_1to1", len(dim_facility) == len(fact_snap) and set(fids) == set(snap_fids), f"{len(fact_snap)} snapshot rows match dim_facility")
 
-    # 3. Coordinate counts & WHO headline reconciliation
+    # 3. Coordinate counts, WHO headline preservation & FMOH NHFR merge checks
     coord_counts = Counter(r["coordinate_flag"] for r in dim_facility)
     who_headline_total = int(who_nga["facilities"])
     who_headline_located = int(who_nga["with_coordinates"])
     who_headline_unlocated = who_headline_total - who_headline_located
+    who_rows_preserved = sum(1 for r in dim_facility if r["facility_id"].startswith("HFL_"))
+    nhfr_rows = [r for r in dim_facility if "FMOH NHFR" in r.get("source_registry", "")]
+    nhfr_new_rows = [r for r in dim_facility if r["facility_id"].startswith("NHFR_")]
+    nhfr_states = {r["state_code"] for r in nhfr_rows}
 
+    coord_flag_mismatches = 0
+    invalid_bounds = 0
+    for r in dim_facility:
+        hc = r.get("has_coordinates", "")
+        cf = r.get("coordinate_flag", "")
+        lat_s = r.get("latitude", "").strip()
+        lon_s = r.get("longitude", "").strip()
+        if hc == "true":
+            if cf != "valid" or not lat_s or not lon_s:
+                coord_flag_mismatches += 1
+            else:
+                la, lo = float(lat_s), float(lon_s)
+                if not (4.0 <= la <= 14.0 and 2.5 <= lo <= 15.0):
+                    invalid_bounds += 1
+        elif hc == "false":
+            if cf != "missing" or lat_s != "" or lon_s != "":
+                coord_flag_mismatches += 1
+        else:
+            coord_flag_mismatches += 1
+
+    fmoh_base_rows = [r for r in dim_facility if r["facility_id"].startswith("NHFR_")]
+    grid3_rows = [r for r in dim_facility if r["facility_id"].startswith("GRID3_")]
+    who_supp_rows = [r for r in dim_facility if r["facility_id"].startswith("HFL_")]
+    who_matched_ids = set()
+    for r in dim_facility:
+        sl = r.get("source_list", "")
+        marker = "matched WHO Africa RDHUB "
+        if marker in sl:
+            who_matched_ids.add(sl.split(marker, 1)[1].split()[0].rstrip(";").strip("()"))
+    who_accounted = len(who_matched_ids) + len(who_supp_rows)
+    base_is_fmoh = (
+        len(fmoh_base_rows) >= 40000
+        and len(fmoh_base_rows) > len(who_supp_rows)
+        and all("FMOH NHFR" in r.get("source_registry", "") for r in fmoh_base_rows)
+        and all(r.get("source_registry", "") == "WHO Africa RDHUB" for r in who_supp_rows)
+        and len(fmoh_base_rows) + len(grid3_rows) + len(who_supp_rows) == len(dim_facility)
+    )
     add_check(
-        "who_located_reconciles",
-        len(dim_facility) == who_headline_located,
-        f"dim_facility={len(dim_facility)} matches WHO RDHUB with_coordinates={who_headline_located} (published total={who_headline_total}, unlocated omitted by API={who_headline_unlocated})",
+        "fmoh_nhfr_is_base_source",
+        base_is_fmoh,
+        f"FMOH NHFR base rows={len(fmoh_base_rows):,}; GRID3 explicit rows={len(grid3_rows):,}; "
+        f"WHO Africa RDHUB supplemental (unmatched) rows={len(who_supp_rows):,}; total={len(dim_facility):,}",
+    )
+    add_check(
+        "who_rdhub_supplement_reconciles",
+        who_accounted == who_headline_located and len(who_matched_ids & {r['facility_id'] for r in who_supp_rows}) == 0,
+        f"WHO RDHUB located={who_headline_located:,}: matched into FMOH base={len(who_matched_ids):,} + supplemental={len(who_supp_rows):,} = {who_accounted:,}",
+    )
+    web_data = ROOT / "web" / "public" / "data"
+    expected_shards = [DATA_DIR / f"dim_facility_part{i}.csv" for i in range(1, 5)]
+    web_shards = [web_data / f"dim_facility_part{i}.csv" for i in range(1, 5)]
+    web_shard_rows: list[dict[str, str]] = []
+    for sp in web_shards:
+        if sp.exists():
+            web_shard_rows.extend(read_csv(sp))
+    shard_valid = sum(1 for r in shard_rows if r.get("coordinate_flag") == "valid")
+    shard_missing = sum(1 for r in shard_rows if r.get("coordinate_flag") == "missing")
+    shard_ids = {r["facility_id"] for r in shard_rows}
+    shard_sizes = [sp.stat().st_size for sp in expected_shards + web_shards if sp.exists()]
+    shards_ok = (
+        part_files == expected_shards
+        and all(sp.exists() for sp in web_shards)
+        and shard_rows == dim_facility
+        and web_shard_rows == dim_facility
+        and len(shard_rows) == 57015
+        and shard_valid == 46683
+        and shard_missing == 10332
+        and "GRID3_SN_96DFE3524B" in shard_ids
+        and "NHFR_SN_71DFBA305A" in shard_ids
+        and len(shard_sizes) == 8
+        and all(sz < 8_000_000 for sz in shard_sizes)
+    )
+    add_check(
+        "facility_four_shards_match_dim_facility",
+        shards_ok,
+        f"{len(part_files)} data shards hold {len(shard_rows):,} rows (geolocated={shard_valid:,}, ungeolocated flagged={shard_missing:,}); "
+        f"web shards hold {len(web_shard_rows):,} rows; shard bytes={shard_sizes}; "
+        f"New Adeoyo State Hospital={'GRID3_SN_96DFE3524B' in shard_ids}, Adeoyo Teaching Hospital={'NHFR_SN_71DFBA305A' in shard_ids}",
+    )
+
+    by_name = {}
+    for r in dim_facility:
+        by_name.setdefault(r["facility_name"].strip().lower(), []).append(r)
+    adeoyo_new = [r for r in dim_facility if r["facility_id"] == "GRID3_SN_96DFE3524B"]
+    adeoyo_teaching = [r for r in dim_facility if r["facility_id"] == "NHFR_SN_71DFBA305A"]
+    ring_road = [r for r in dim_facility if r["facility_id"] == "NHFR_SN_F99038A1F2"]
+    adeoyo_ok = (
+        len(adeoyo_new) == 1 and adeoyo_new[0]["facility_name"] == "New Adeoyo State Hospital"
+        and adeoyo_new[0]["state_code"] == "NG-OY" and adeoyo_new[0]["lga"] == "Ibadan South West"
+        and len(adeoyo_teaching) == 1 and adeoyo_teaching[0]["facility_name"] == "Adeoyo Teaching Hospital"
+        and adeoyo_teaching[0]["lga"] == "Ibadan North"
+        and len(ring_road) == 1 and ring_road[0]["facility_name"] == "Ring Road State Hospital"
+        and len(by_name.get("new adeoyo state hospital", [])) == 1
+        and len(by_name.get("adeoyo teaching hospital", [])) == 1
+    )
+    add_check(
+        "adeoyo_hospitals_present",
+        adeoyo_ok,
+        "New Adeoyo State Hospital (GRID3_SN_96DFE3524B, Ibadan South West), Adeoyo Teaching Hospital "
+        "(NHFR_SN_71DFBA305A, Ibadan North) and Ring Road State Hospital (NHFR_SN_F99038A1F2) each present once"
+        if adeoyo_ok else f"new={len(adeoyo_new)}, teaching={len(adeoyo_teaching)}, ring_road={len(ring_road)}",
+    )
+
+    agg_state = read_csv(ROOT / "web" / "public" / "data" / "agg_state_facilities.csv")
+    agg_total = sum(int(r["facilities_total"]) for r in agg_state)
+    agg_valid = sum(int(r["valid_coordinates"]) for r in agg_state)
+    agg_missing = sum(int(r.get("missing_coordinates", 0) or 0) for r in agg_state)
+    add_check(
+        "agg_state_matches_dim_facility",
+        agg_total == len(dim_facility) and agg_valid == coord_counts["valid"] and agg_missing == coord_counts["missing"],
+        f"agg_state_facilities total={agg_total:,}, geolocated={agg_valid:,}, ungeolocated={agg_missing:,}; "
+        f"dim_facility total={len(dim_facility):,}, valid={coord_counts['valid']:,}, missing={coord_counts['missing']:,}",
     )
     add_check(
         "all_located_coords_in_nigeria",
-        coord_counts["valid"] == len(dim_facility),
-        f"valid={coord_counts['valid']}, invalid_zero={coord_counts['invalid_zero']}, invalid_outside_nigeria={coord_counts['invalid_outside_nigeria']}, missing_in_geojson={coord_counts['missing']}",
+        invalid_bounds == 0 and coord_counts["invalid_zero"] == 0 and coord_counts["invalid_outside_nigeria"] == 0,
+        f"valid={coord_counts['valid']:,}, missing_flagged={coord_counts['missing']:,}, invalid_bounds={invalid_bounds}, invalid_zero={coord_counts['invalid_zero']}",
+    )
+    add_check(
+        "fmoh_nhfr_37_states_coverage",
+        len(nhfr_states) == 37 and len(nhfr_new_rows) >= 30000,
+        f"FMOH NHFR covers {len(nhfr_states)}/37 canonical states ({len(nhfr_rows):,} matched+new NHFR-linked rows, {len(nhfr_new_rows):,} net new rows)",
+    )
+    add_check(
+        "fmoh_nhfr_coordinate_flags_consistent",
+        coord_flag_mismatches == 0,
+        f"{coord_flag_mismatches} flag/blank-coord mismatches across {len(dim_facility):,} rows ({coord_counts['missing']:,} facilities explicitly flagged has_coordinates=false, coordinate_flag=missing, blank lat/lon)",
+    )
+    pub_priv_count = sum(1 for r in dim_facility if r["ownership_group"] in ("Public", "Private"))
+    priv_count = sum(1 for r in dim_facility if r["ownership_group"] == "Private")
+    add_check(
+        "fmoh_nhfr_ownership_enrichment",
+        pub_priv_count >= 40000 and priv_count >= 10000,
+        f"Public+Private tagged={pub_priv_count:,} (Private={priv_count:,}, Public={pub_priv_count - priv_count:,})",
     )
 
     # 4. Population reconciliation
@@ -251,6 +385,13 @@ def main() -> None:
             "who_published_located_facilities": who_headline_located,
             "who_published_unlocated_facilities": who_headline_unlocated,
             "facilities_in_table": len(dim_facility),
+            "who_records_preserved": who_rows_preserved,
+            "fmoh_nhfr_base_records": len(fmoh_base_rows),
+            "grid3_explicit_records": len(grid3_rows),
+            "who_supplemental_records": len(who_supp_rows),
+            "who_records_matched_to_fmoh_base": len(who_matched_ids),
+            "fmoh_nhfr_new_records": len(nhfr_new_rows),
+            "fmoh_nhfr_missing_coordinates": coord_counts["missing"],
             "valid_coordinates": coord_counts["valid"],
             "invalid_coordinates": coord_counts["invalid_zero"] + coord_counts["invalid_outside_nigeria"],
             "missing_facility_type": missing_type,
@@ -298,14 +439,16 @@ def main() -> None:
 
     lines += [
         "",
-        "## Facility Data Quality Findings (WHO Africa RDHUB, 2026-12-09)",
+        "## Facility Data Quality Findings (FMOH NHFR base via GRID3 v4.0 + supplemental WHO Africa RDHUB)",
         "",
-        f"- Published Nigeria headline total: **{who_headline_total:,}** facilities",
-        f"- Records returned by public GeoJSON API (with coordinates): **{len(dim_facility):,}** ({len(dim_facility)/who_headline_total*100:.2f}%)",
-        f"- Unlocated facilities omitted from GeoJSON API: **{who_headline_unlocated:,}** ({who_headline_unlocated/who_headline_total*100:.2f}%)",
-        f"- Valid coordinates within Nigeria bounds: **{coord_counts['valid']:,}** / {len(dim_facility):,} (0 invalid/out-of-bounds)",
-        f"- Missing ownership (Unknown): **{missing_own:,}** ({missing_own/len(dim_facility)*100:.2f}%)",
-        f"- Missing operating status: **{missing_status:,}** (100.00% — field not published in WHO RDHUB Nigeria export)",
+        f"- Total merged deduplicated facilities: **{len(dim_facility):,}** across all 37 states",
+        f"- FMOH NHFR base records (GRID3 v4.0, 2026-10-22): **{len(fmoh_base_rows):,}**, of which **{len(who_matched_ids):,}** matched a WHO Africa RDHUB record",
+        f"- GRID3 v4.0 records explicitly included outside the NHFR tags: **{len(grid3_rows):,}** (New Adeoyo State Hospital, SN_96DFE3524B)",
+        f"- Supplemental WHO Africa RDHUB records not matched to the FMOH base (2026-12-09): **{len(who_supp_rows):,}**",
+        f"- Valid coordinates within Nigeria bounds: **{coord_counts['valid']:,}** / {len(dim_facility):,} ({coord_counts['valid']/len(dim_facility)*100:.2f}%, 0 invalid/out-of-bounds)",
+        f"- FMOH NHFR facilities flagged without coordinates (blank lat/lon, never 0,0): **{coord_counts['missing']:,}** ({coord_counts['missing']/len(dim_facility)*100:.2f}%)",
+        f"- Missing ownership (Unknown): **{missing_own:,}** ({missing_own/len(dim_facility)*100:.2f}%, down from 98.29% pre-merge)",
+        f"- Missing operating status: **{missing_status:,}** ({missing_status/len(dim_facility)*100:.2f}%)",
         f"- Missing facility type: **{missing_type:,}** ({missing_type/len(dim_facility)*100:.2f}%)",
         f"- Missing facility level: **{missing_level:,}** ({missing_level/len(dim_facility)*100:.3f}%)",
         f"- LGAs represented in facility list: **{len(dim_lga):,}**",
