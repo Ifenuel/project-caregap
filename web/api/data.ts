@@ -164,6 +164,20 @@ export async function GET(request: Request): Promise<Response> {
       },
     });
   } catch {
+    // Fallback to same-origin static asset served by Vercel CDN
+    const assetUrl = new URL(`/data/${encodeURIComponent(file)}`, request.url);
+    const upstream = await fetch(assetUrl, { method: "GET" });
+    if (upstream.ok) {
+      const text = await upstream.text();
+      return new Response(text, {
+        status: 200,
+        headers: {
+          ...rlHeaders,
+          "Content-Type": contentType,
+          "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
+        },
+      });
+    }
     return new Response(JSON.stringify({ error: "Dataset temporarily unavailable." }), {
       status: 404,
       headers: {
