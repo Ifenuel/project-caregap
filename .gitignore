@@ -1,0 +1,14 @@
+.env
+.env.*
+node_modules/
+web/node_modules/
+web/dist/
+__pycache__/
+*.pyc
+.DS_Store
+# Large downloaded raw binaries (tracked via raw/manifest.csv with URLs and SHA-256 hashes)
+raw/*.pdf
+raw/*.geojson
+raw/*.xlsx
+raw/*.jpg
+*.tsbuildinfo
