@@ -224,7 +224,8 @@ export async function loadCoreData(): Promise<{
 
   const totalPop = states.reduce((s, x) => s + x.population_2023, 0);
   const totalLocated = states.reduce((s, x) => s + x.facilities_total, 0);
-  const whoPublishedTotal = 20732;
+  const totalValidCoords = states.reduce((s, x) => s + x.valid_coordinates, 0);
+  const totalMissingCoords = Math.max(0, totalLocated - totalValidCoords);
   const totalPrimary = states.reduce((s, x) => s + x.facilities_primary, 0);
   const totalPubPrimary = states.reduce((s, x) => s + x.ownership_public_primary, 0);
   const totalUnknownOwn = states.reduce((s, x) => s + x.ownership_unknown, 0);
@@ -257,10 +258,10 @@ export async function loadCoreData(): Promise<{
   const summary: SummaryData = {
     generated_at: valRes.generated_at ?? new Date().toISOString(),
     headlines: {
-      who_total_facilities: whoPublishedTotal,
-      who_located_facilities: totalLocated,
-      who_unlocated_facilities: whoPublishedTotal - totalLocated,
-      who_located_pct: Number(((totalLocated / whoPublishedTotal) * 100).toFixed(2)),
+      who_total_facilities: totalLocated,
+      who_located_facilities: totalValidCoords,
+      who_unlocated_facilities: totalMissingCoords,
+      who_located_pct: totalLocated > 0 ? Number(((totalValidCoords / totalLocated) * 100).toFixed(2)) : 0,
       population_2023: totalPop,
       facilities_per_100k_located: Number(((totalLocated / totalPop) * 100_000).toFixed(2)),
       people_per_located_facility: Math.round(totalPop / totalLocated),
@@ -298,7 +299,12 @@ export async function loadCoreData(): Promise<{
 }
 
 export async function loadFacilitiesCsv(): Promise<FacilityRow[]> {
-  const rows = await fetchCsv<Record<string, string>>("/data/dim_facility.csv");
+  // The facility table is published as two shards (each under the hosting file-size limit).
+  const parts = await Promise.all([
+    fetchCsv<Record<string, string>>("/data/dim_facility_part1.csv"),
+    fetchCsv<Record<string, string>>("/data/dim_facility_part2.csv"),
+  ]);
+  const rows = parts.flat();
   return rows.map((r) => ({
     facility_id: sanitizeCsvCell(r.facility_id),
     facility_name: sanitizeCsvCell(r.facility_name),
