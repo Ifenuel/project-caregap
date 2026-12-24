@@ -1,0 +1,87 @@
+{
+  "name": "CareGap NG Editorial",
+  "dataColors": [
+    "#0F766E",
+    "#115E59",
+    "#14B8A6",
+    "#52525B",
+    "#A1A1AA",
+    "#B45309",
+    "#0369A1",
+    "#3F3F46"
+  ],
+  "background": "#F5F5F4",
+  "foreground": "#000000",
+  "tableAccent": "#0F766E",
+  "good": "#0F766E",
+  "neutral": "#71717A",
+  "bad": "#B91C1C",
+  "textClasses": {
+    "callout": {
+      "fontSize": 28,
+      "fontFace": "Georgia",
+      "color": "#000000"
+    },
+    "title": {
+      "fontSize": 16,
+      "fontFace": "Georgia",
+      "color": "#000000"
+    },
+    "header": {
+      "fontSize": 12,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#000000"
+    },
+    "label": {
+      "fontSize": 10,
+      "fontFace": "Segoe UI",
+      "color": "#27272A"
+    }
+  },
+  "visualStyles": {
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#F5F5F4"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    },
+    "*": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#FFFFFF"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#E7E5E4"
+              }
+            },
+            "radius": 4
+          }
+        ],
+        "dropShadow": [
+          {
+            "show": false
+          }
+        ]
+      }
+    }
+  }
+}

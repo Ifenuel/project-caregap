@@ -1,0 +1,143 @@
+// =============================================================================
+// CareGap NG — Power BI DAX Measures
+// Star Schema: dim_state, dim_lga, dim_facility, dim_population,
+//              fact_state_health, fact_facility_snapshot
+// Rules: Preserve BLANK() for missing values; never substitute 0.
+// =============================================================================
+
+// --- 1. Facility Counts & Access Ratios --------------------------------------
+
+Located Facilities =
+COUNTROWS(fact_facility_snapshot)
+
+Primary Facilities =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[is_primary] = 1
+)
+
+Public Facilities (Tagged) =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[is_public] = 1
+)
+
+Public Primary Facilities (Tagged) =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[is_public_primary] = 1
+)
+
+Private Facilities (Tagged) =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[is_private] = 1
+)
+
+Faith-Based Facilities (Tagged) =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[is_faith_based] = 1
+)
+
+NGO / CBO Facilities (Tagged) =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[is_ngo] = 1
+)
+
+Unknown Ownership Facilities =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[missing_ownership] = 1
+)
+
+Valid Coordinate Facilities =
+CALCULATE(
+    COUNTROWS(fact_facility_snapshot),
+    fact_facility_snapshot[has_valid_coordinates] = 1
+)
+
+Share With Valid Coordinates =
+DIVIDE([Valid Coordinate Facilities], [Located Facilities])
+
+Population (2023 Projection) =
+SUM(dim_population[population_2023])
+
+Facilities per 100k (2023 Pop Baseline) =
+DIVIDE([Located Facilities] * 100000, [Population (2023 Projection)])
+
+People per Located Facility (2023 Pop) =
+DIVIDE([Population (2023 Projection)], [Located Facilities])
+
+Primary Facilities per 100k (2023 Pop) =
+DIVIDE([Primary Facilities] * 100000, [Population (2023 Projection)])
+
+People per Primary Facility (2023 Pop) =
+DIVIDE([Population (2023 Projection)], [Primary Facilities])
+
+Public Primary per 100k (Tagged, 2023 Pop) =
+VAR PubPrim = [Public Primary Facilities (Tagged)]
+RETURN
+IF(PubPrim > 0, DIVIDE(PubPrim * 100000, [Population (2023 Projection)]), BLANK())
+
+// --- 2. Health Insurance Coverage (JAR 2026 Q3 & NHIA 2025 Q3) ---------------
+
+Insurance Enrolled (Q3 2026) =
+SUM(fact_state_health[insurance_enrolled_q3_2026])
+
+Insurance Enrolled (Q3 2025) =
+SUM(fact_state_health[insurance_enrolled_q3_2025])
+
+Insurance Coverage Rate (Q3 2026 vs 2023 Pop) =
+VAR Enrolled = [Insurance Enrolled (Q3 2026)]
+VAR Pop = [Population (2023 Projection)]
+RETURN
+IF(NOT ISBLANK(Enrolled) && Pop > 0, DIVIDE(Enrolled, Pop), BLANK())
+
+Uninsured People (Q3 2026 vs 2023 Pop) =
+VAR Enrolled = [Insurance Enrolled (Q3 2026)]
+VAR Pop = [Population (2023 Projection)]
+RETURN
+IF(NOT ISBLANK(Enrolled) && Pop > 0, Pop - Enrolled, BLANK())
+
+// --- 3. State Health Budgets (2026) & H1 2026 Actual Spending ----------------
+
+Approved Health Budget 2026 (Naira) =
+VAR Val = SUM(fact_state_health[approved_health_budget_2026_naira])
+RETURN
+IF(COUNT(fact_state_health[approved_health_budget_2026_naira]) > 0, Val, BLANK())
+
+H1 2026 Health Spending (Naira) =
+VAR Val = SUM(fact_state_health[spending_h1_2026_naira])
+RETURN
+IF(COUNT(fact_state_health[spending_h1_2026_naira]) > 0, Val, BLANK())
+
+Approved 2026 Health Budget per Person (Naira) =
+VAR Budget = [Approved Health Budget 2026 (Naira)]
+VAR ReportingPop =
+    CALCULATE(
+        [Population (2023 Projection)],
+        FILTER(
+            VALUES(dim_state[state_code]),
+            NOT ISBLANK(CALCULATE(SUM(fact_state_health[approved_health_budget_2026_naira])))
+        )
+    )
+RETURN
+IF(NOT ISBLANK(Budget) && ReportingPop > 0, DIVIDE(Budget, ReportingPop), BLANK())
+
+H1 2026 Health Spending per Person (Naira) =
+VAR Spend = [H1 2026 Health Spending (Naira)]
+VAR ReportingPop =
+    CALCULATE(
+        [Population (2023 Projection)],
+        FILTER(
+            VALUES(dim_state[state_code]),
+            NOT ISBLANK(CALCULATE(SUM(fact_state_health[spending_h1_2026_naira])))
+        )
+    )
+RETURN
+IF(NOT ISBLANK(Spend) && ReportingPop > 0, DIVIDE(Spend, ReportingPop), BLANK())
+
+H1 2026 Budget Execution Share =
+DIVIDE([H1 2026 Health Spending (Naira)], [Approved Health Budget 2026 (Naira)])

@@ -1,0 +1,127 @@
+{
+  "all_passed": true,
+  "checks_passed": 15,
+  "checks_total": 15,
+  "checks": [
+    {
+      "name": "dim_state_37_rows",
+      "passed": true,
+      "details": "37 rows, 37 unique codes"
+    },
+    {
+      "name": "states_match_population",
+      "passed": true,
+      "details": "dim_population has 37 matching codes"
+    },
+    {
+      "name": "states_match_state_health",
+      "passed": true,
+      "details": "fact_state_health has 37 matching codes"
+    },
+    {
+      "name": "states_match_facilities",
+      "passed": true,
+      "details": "dim_facility covers 37/37 canonical states"
+    },
+    {
+      "name": "no_duplicate_facility_ids",
+      "passed": true,
+      "details": "19618 rows, 19618 unique IDs"
+    },
+    {
+      "name": "facility_snapshot_1to1",
+      "passed": true,
+      "details": "19618 snapshot rows match dim_facility"
+    },
+    {
+      "name": "who_located_reconciles",
+      "passed": true,
+      "details": "dim_facility=19618 matches WHO RDHUB with_coordinates=19618 (published total=20732, unlocated omitted by API=1114)"
+    },
+    {
+      "name": "all_located_coords_in_nigeria",
+      "passed": true,
+      "details": "valid=19618, invalid_zero=0, invalid_outside_nigeria=0, missing_in_geojson=0"
+    },
+    {
+      "name": "nbs_2023_population_total",
+      "passed": true,
+      "details": "sum=221,250,127 vs published 221,250,127"
+    },
+    {
+      "name": "budgit_2026_budget_total",
+      "passed": true,
+      "details": "sum=N3,070,181,748,304.67 across 34 states (blank: FCT, Osun, Rivers)"
+    },
+    {
+      "name": "budgit_h1_2026_spending_total",
+      "passed": true,
+      "details": "sum=N621,340,087,604.28 across 34 states (blank: FCT, Osun, Rivers)"
+    },
+    {
+      "name": "rivers_osun_fct_blank_not_zero",
+      "passed": true,
+      "details": "Missing 2026 budget/spending states kept blank: ['FCT', 'Osun', 'Rivers']"
+    },
+    {
+      "name": "jar_q3_2026_insurance_total",
+      "passed": true,
+      "details": "sum=24,098,965 across 37 states vs published 24,098,965"
+    },
+    {
+      "name": "nhia_q3_2025_insurance_total",
+      "passed": true,
+      "details": "sum=21,101,156 across 37 states vs published 21,101,156"
+    },
+    {
+      "name": "all_state_health_numbers_have_year_and_page",
+      "passed": true,
+      "details": "missing provenance count=0"
+    }
+  ],
+  "counts": {
+    "states": 37,
+    "lgas_in_facility_source": 774,
+    "who_published_total_facilities": 20732,
+    "who_published_located_facilities": 19618,
+    "who_published_unlocated_facilities": 1114,
+    "facilities_in_table": 19618,
+    "valid_coordinates": 19618,
+    "invalid_coordinates": 0,
+    "missing_facility_type": 137,
+    "missing_facility_level": 1,
+    "missing_ownership": 19282,
+    "missing_operating_status": 19618,
+    "ownership_breakdown": {
+      "Unknown": 19282,
+      "NGO / CBO": 124,
+      "Public": 159,
+      "Faith-based": 15,
+      "Private": 38
+    },
+    "level_breakdown": {
+      "Primary": 18593,
+      "Secondary": 907,
+      "Tertiary": 117,
+      "Missing": 1
+    },
+    "population_2023_total": 221250127,
+    "approved_health_budget_2026_total_naira": 3070181748304.67,
+    "approved_health_budget_2026_states_reporting": 34,
+    "approved_health_budget_2026_states_missing": [
+      "FCT",
+      "Osun",
+      "Rivers"
+    ],
+    "spending_h1_2026_total_naira": 621340087604.28,
+    "spending_h1_2026_states_reporting": 34,
+    "spending_h1_2026_states_missing": [
+      "FCT",
+      "Osun",
+      "Rivers"
+    ],
+    "insurance_q3_2026_total": 24098965,
+    "insurance_q3_2025_total": 21101156,
+    "manifest_sources": 10
+  }
+}
