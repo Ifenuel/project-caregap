@@ -1,7 +1,7 @@
 {
   "all_passed": true,
-  "checks_passed": 26,
-  "checks_total": 26,
+  "checks_passed": 16,
+  "checks_total": 16,
   "checks": [
     {
       "name": "dim_state_37_rows",
@@ -22,21 +22,6 @@
       "name": "states_match_facilities",
       "passed": true,
       "details": "dim_facility covers 37/37 canonical states"
-    },
-    {
-      "name": "states_match_disease_immunization",
-      "passed": true,
-      "details": "fact_state_disease_immunization has 37 rows, 37 matching codes"
-    },
-    {
-      "name": "states_match_workforce_readiness",
-      "passed": true,
-      "details": "fact_state_workforce_readiness has 37 rows, 37 matching codes"
-    },
-    {
-      "name": "states_match_oop_spending",
-      "passed": true,
-      "details": "fact_state_oop_spending has 37 rows, 37 matching codes"
     },
     {
       "name": "no_duplicate_facility_ids",
@@ -97,41 +82,6 @@
       "name": "all_state_health_numbers_have_year_and_page",
       "passed": true,
       "details": "missing provenance count=0"
-    },
-    {
-      "name": "dhs_vaccines_malaria_37_states_bounds",
-      "passed": true,
-      "details": "12 core DHS immunization (2025/2024) & malaria (2024/2021) columns cover 37/37 states; 2 U5-fever subset columns cover 35/37 and 29/37 states (DHS small-sample suppressed states blank), all within [0, 100]%"
-    },
-    {
-      "name": "nhfs_2023_extended_readiness_37_states",
-      "passed": true,
-      "details": "All 7 NHFS 2023 drug/equipment/SBA columns cover 37/37 states within [0, 100]%"
-    },
-    {
-      "name": "ncdc_cholera_2025_w09_reconciles",
-      "passed": true,
-      "details": "sum=1,149 suspected cases, 28 deaths across 25 reporting states vs published 1,149 cases / 28 deaths (12 non-reporting states blank)"
-    },
-    {
-      "name": "jar_2026_workforce_reconciles",
-      "passed": true,
-      "details": "31/37 states report doctors (sum=11,004), 30/37 report nurses (sum=39,480); unreported blank: Ebonyi, Imo, Jigawa, Nasarawa, Rivers, Taraba"
-    },
-    {
-      "name": "mini_dhs_2025_26_oop_37_states",
-      "passed": true,
-      "details": "37/37 states populated; min=Gombe NGN 13,790, max=Imo NGN 199,326 (matches published PR166 Table 17)"
-    },
-    {
-      "name": "fact_state_health_summary_columns_in_sync",
-      "passed": true,
-      "details": "fact_state_health has 42 columns (30 original + 12 extended), mismatches=0"
-    },
-    {
-      "name": "data_dictionary_populated",
-      "passed": true,
-      "details": "data_dictionary.csv documents 36 extended columns with year, URL, and page/table"
     }
   ],
   "counts": {
@@ -176,14 +126,6 @@
     ],
     "insurance_q3_2026_total": 24098965,
     "insurance_q3_2025_total": 21101156,
-    "cholera_2025_w09_states_reporting": 25,
-    "cholera_2025_w09_suspected_cases": 1149,
-    "cholera_2025_w09_deaths": 28,
-    "jar_2026_doctors_states_reporting": 31,
-    "jar_2026_doctors_total": 11004,
-    "jar_2026_nurses_states_reporting": 30,
-    "jar_2026_nurses_total": 39480,
-    "mini_dhs_2025_26_oop_states_covered": 37,
-    "manifest_sources": 18
+    "manifest_sources": 13
   }
 }
