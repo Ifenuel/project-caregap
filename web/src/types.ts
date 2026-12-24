@@ -1,5 +1,13 @@
 export type TabId = "overview" | "state" | "map" | "search" | "notes";
 
+export type StateMetricKey =
+  | "facilities_per_100k"
+  | "people_per_primary"
+  | "insurance_coverage_pct_q3_2026"
+  | "budget_2026_per_person_naira"
+  | "spending_h1_2026_per_person_naira"
+  | "primary_per_100k";
+
 export interface ManifestEntry {
   source_name: string;
   file_name: string;

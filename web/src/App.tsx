@@ -208,6 +208,8 @@ export function App() {
                 lgas={lgas}
                 facilities={facilities.rows}
                 initialStateCode={urlState.mapState}
+                onChangeState={(code) => updateUrl({ mapState: code === "ALL" ? null : code })}
+                onOpenState={handleSelectStateFromOverview}
               />
             )}
             {urlState.tab === "search" && (
@@ -241,8 +243,8 @@ export function App() {
       <footer className="bg-white border-t border-stone-200 mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-stone-600">
           <span>
-            CareGap NG · Official public sources only (WHO Africa RDHUB 2026, NBS 2023, BudgIT Nov 2026, JAR 2026 /
-            NHIA).
+            CareGap NG · Publicly published sources (WHO Africa RDHUB 2026, NBS 2023, BudgIT Nov 2026, JAR 2026 /
+            NHIA, GRID3 / geoBoundaries).
           </span>
           <span>Facility presence is not quality or readiness. Missing official values stay blank.</span>
         </div>
