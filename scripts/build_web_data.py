@@ -1,281 +1,384 @@
 #!/usr/bin/env python3
-"""Generate compact static JSON bundles in web/public/data/ from validated star-schema CSVs."""
+"""Enrich fact_state_health.csv with verified NHFS 2023 readiness tables & Osun 2026 approved budget,
+update raw/manifest.csv, generate simplified nigeria_states.geojson, and sync CSVs to web/public/data/."""
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
-from collections import defaultdict
+import math
+import shutil
 from pathlib import Path
-from typing import Any
+import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
 RAW_DIR = ROOT / "raw"
-OUT_DIR = ROOT / "web" / "public" / "data"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
+DATA_DIR = ROOT / "data"
+WEB_DATA = ROOT / "web" / "public" / "data"
+WEB_DATA.mkdir(parents=True, exist_ok=True)
 
 
-def read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
-def opt_float(v: str) -> float | None:
-    return float(v) if v != "" else None
+def norm_state(name: str) -> str:
+    s = name.strip().lower()
+    aliases = {
+        "abuja federal capital territory": "fct",
+        "federal capital territory": "fct",
+        "fct abuja": "fct",
+        "nassarawa": "nasarawa",
+    }
+    return aliases.get(s, s)
 
 
-def opt_int(v: str) -> int | None:
-    return int(v) if v != "" else None
+def extract_nhfs_table(ws, start_keyword: str) -> dict[str, float]:
+    rows = list(ws.iter_rows(values_only=True))
+    start_idx = None
+    for i, r in enumerate(rows):
+        joined = " ".join(str(c) for c in r if c is not None)
+        if start_keyword.lower() in joined.lower():
+            start_idx = i
+            break
+    if start_idx is None:
+        raise ValueError(f"Could not find table '{start_keyword}' in sheet {ws.title}")
+
+    out: dict[str, float] = {}
+    for r in rows[start_idx + 1 : start_idx + 46]:
+        vals = [c for c in r if c is not None]
+        if not vals:
+            continue
+        # First row has [' State', 'Abia', prim, sec, total, se]
+        if isinstance(vals[0], str) and vals[0].strip().lower() == "state" and len(vals) >= 5:
+            st_name = str(vals[1]).strip()
+            total_val = float(vals[4])
+        elif isinstance(vals[0], str) and len(vals) >= 4:
+            st_name = vals[0].strip()
+            if st_name.lower() in ("total", "geopolitical zone", "public primary"):
+                if st_name.lower() == "total" and len(out) >= 35:
+                    break
+                continue
+            try:
+                total_val = float(vals[3])
+            except (TypeError, ValueError):
+                continue
+        else:
+            continue
+        out[norm_state(st_name)] = round(total_val, 2)
+    return out
+
+
+def dp_simplify(pts: list[list[float]], tol: float) -> list[list[float]]:
+    if len(pts) <= 4:
+        return pts
+    # Iterative Douglas-Peucker
+    keep = [False] * len(pts)
+    keep[0] = True
+    keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        ax, ay = pts[a]
+        bx, by = pts[b]
+        dx, dy = bx - ax, by - ay
+        denom = dx * dx + dy * dy
+        max_d = -1.0
+        max_i = -1
+        for i in range(a + 1, b):
+            px, py = pts[i]
+            if denom == 0.0:
+                d = math.hypot(px - ax, py - ay)
+            else:
+                t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / denom))
+                d = math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+            if d > max_d:
+                max_d = d
+                max_i = i
+        if max_d > tol and max_i != -1:
+            keep[max_i] = True
+            stack.append((a, max_i))
+            stack.append((max_i, b))
+    res = [pts[i] for i, k in enumerate(keep) if k]
+    if len(res) < 4:
+        return pts[:4]
+    return res
+
+
+def round_ring(ring: list[list[float]], tol: float = 0.008) -> list[list[float]]:
+    simp = dp_simplify(ring, tol)
+    out = [[round(p[0], 4), round(p[1], 4)] for p in simp]
+    if out[0] != out[-1]:
+        out.append(out[0])
+    return out
 
 
 def main() -> None:
-    dim_state = read_csv(DATA_DIR / "dim_state.csv")
-    dim_lga = read_csv(DATA_DIR / "dim_lga.csv")
-    dim_facility = read_csv(DATA_DIR / "dim_facility.csv")
-    dim_pop = {r["state_code"]: r for r in read_csv(DATA_DIR / "dim_population.csv")}
-    fact_health = {r["state_code"]: r for r in read_csv(DATA_DIR / "fact_state_health.csv")}
-    fact_snap = {r["facility_id"]: r for r in read_csv(DATA_DIR / "fact_facility_snapshot.csv")}
-    manifest = read_csv(RAW_DIR / "manifest.csv")
-    validation = json.loads((DATA_DIR / "validation_summary.json").read_text(encoding="utf-8"))
+    # 1. Read dim_state canonical map
+    with (DATA_DIR / "dim_state.csv").open(encoding="utf-8", newline="") as f:
+        dim_states = list(csv.DictReader(f))
+    by_norm = {norm_state(r["state"]): r for r in dim_states}
+    assert len(by_norm) == 37, f"Expected 37 states, got {len(by_norm)}"
 
-    st_agg: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    lga_agg: dict[str, dict[str, Any]] = {}
+    # 2. Extract NHFS 2023 readiness tables
+    wb = openpyxl.load_workbook(RAW_DIR / "NHFS_2023_Tables.xlsx", read_only=True, data_only=True)
+    drugs = extract_nhfs_table(wb["Drugs and Equipment"], "Essential Drugs Available")
+    equip = extract_nhfs_table(wb["Drugs and Equipment"], "Basic Medical Equipment")
+    anc = extract_nhfs_table(wb["Type of Services"], "Provide ANC Services")
+    wb.close()
 
-    for r in dim_lga:
-        lga_agg[r["lga_id"]] = {
-            "lga_id": r["lga_id"],
-            "lga": r["lga"],
-            "state_code": r["state_code"],
-            "state": r["state"],
-            "total": 0,
-            "primary": 0,
-            "secondary": 0,
-            "tertiary": 0,
-            "public_tagged": 0,
-            "public_primary_tagged": 0,
-            "private_tagged": 0,
-            "fbo_tagged": 0,
-            "ngo_tagged": 0,
-            "unknown_ownership": 0,
-            "missing_type": 0,
-            "lat_sum": 0.0,
-            "lon_sum": 0.0,
-            "coord_n": 0,
-        }
+    for label, tbl in [("drugs", drugs), ("equip", equip), ("anc", anc)]:
+        missing = [r["state"] for r in dim_states if norm_state(r["state"]) not in tbl]
+        assert not missing, f"NHFS {label} missing states: {missing}"
+    print(f"NHFS 2023 matched 37/37 states across Essential Drugs, Basic Equipment, and ANC Services.")
 
-    fac_tuples: list[list[Any]] = []
-    for f in dim_facility:
-        fid = f["facility_id"]
-        sc = f["state_code"]
-        lid = f["lga_id"]
-        snap = fact_snap[fid]
+    # 3. Enrich fact_state_health.csv (preserve all existing columns & rows, add Osun 2026 approved budget + NHFS 2023 columns)
+    fact_path = DATA_DIR / "fact_state_health.csv"
+    with fact_path.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        orig_fields = list(reader.fieldnames or [])
+        rows = list(reader)
 
-        a = st_agg[sc]
-        a["total"] += 1
-        lvl = f["facility_level"]
-        if lvl == "Primary":
-            a["primary"] += 1
-        elif lvl == "Secondary":
-            a["secondary"] += 1
-        elif lvl == "Tertiary":
-            a["tertiary"] += 1
-        else:
-            a["missing_level"] += 1
+    new_cols = [
+        "nhfs_2023_essential_drugs_pct",
+        "nhfs_2023_basic_equipment_pct",
+        "nhfs_2023_anc_services_pct",
+        "readiness_2023_year",
+        "readiness_2023_source",
+    ]
+    fieldnames = orig_fields + [c for c in new_cols if c not in orig_fields]
 
-        a["public"] += int(snap["is_public"])
-        a["public_primary"] += int(snap["is_public_primary"])
-        a["private"] += int(snap["is_private"])
-        a["faith_based"] += int(snap["is_faith_based"])
-        a["ngo"] += int(snap["is_ngo"])
-        a["unknown_ownership"] += int(snap["missing_ownership"])
-        a["valid_coords"] += int(snap["has_valid_coordinates"])
-        a["missing_type"] += int(snap["missing_type"])
-        a["missing_status"] += int(snap["missing_operating_status"])
+    for row in rows:
+        key = norm_state(row["state"])
+        row["nhfs_2023_essential_drugs_pct"] = f"{drugs[key]:.2f}"
+        row["nhfs_2023_basic_equipment_pct"] = f"{equip[key]:.2f}"
+        row["nhfs_2023_anc_services_pct"] = f"{anc[key]:.2f}"
+        row["readiness_2023_year"] = "2023"
+        row["readiness_2023_source"] = "NBS / FMOH National Health Facility Survey (NHFS) 2023 Tables"
 
-        lat = float(f["latitude"]) if f["latitude"] else None
-        lon = float(f["longitude"]) if f["longitude"] else None
+        # Add Osun State official 2026 Approved Health Budget (keep H1 2026 spending blank!)
+        if row["state_code"] == "NG-OS" and not row["approved_health_budget_2026_naira"]:
+            row["approved_health_budget_2026_naira"] = "59228722510.00"
+            row["budget_2026_year"] = "2026"
+            row["budget_2026_source"] = "Osun State Government Q1 2026 Budget Implementation Report"
+            row["budget_2026_source_page"] = "PDF p. 17 (Table 4, NCOA 052100000000)"
+            row["budget_2026_cited_origin"] = "Osun State 2026 Original Approved Budget (osunstate.gov.ng)"
 
-        if lid in lga_agg:
-            la = lga_agg[lid]
-            la["total"] += 1
-            if lvl == "Primary":
-                la["primary"] += 1
-            elif lvl == "Secondary":
-                la["secondary"] += 1
-            elif lvl == "Tertiary":
-                la["tertiary"] += 1
-            la["public_tagged"] += int(snap["is_public"])
-            la["public_primary_tagged"] += int(snap["is_public_primary"])
-            la["private_tagged"] += int(snap["is_private"])
-            la["fbo_tagged"] += int(snap["is_faith_based"])
-            la["ngo_tagged"] += int(snap["is_ngo"])
-            la["unknown_ownership"] += int(snap["missing_ownership"])
-            la["missing_type"] += int(snap["missing_type"])
-            if lat is not None and lon is not None:
-                la["lat_sum"] += lat
-                la["lon_sum"] += lon
-                la["coord_n"] += 1
+    with fact_path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"Updated {fact_path} ({len(rows)} rows, {len(fieldnames)} columns).")
 
-        fac_tuples.append([
-            fid,
-            f["facility_name"],
-            sc,
-            f["state"],
-            f["lga"],
-            f["facility_type"] or None,
-            f["facility_level"] or None,
-            f["ownership_group"],
-            round(lat, 5) if lat is not None else None,
-            round(lon, 5) if lon is not None else None,
-            f["coordinate_flag"],
-        ])
+    # 4. Update raw/manifest.csv with new official sources
+    manifest_path = RAW_DIR / "manifest.csv"
+    with manifest_path.open(encoding="utf-8", newline="") as f:
+        m_reader = csv.DictReader(f)
+        m_fields = list(m_reader.fieldnames or [])
+        m_rows = list(m_reader)
 
-    states_out: list[dict[str, Any]] = []
-    for s in dim_state:
-        sc = s["state_code"]
-        st = s["state"]
-        pop = int(dim_pop[sc]["population_2023"])
-        h = fact_health[sc]
-        a = st_agg[sc]
-
-        total_fac = a["total"]
-        prim_fac = a["primary"]
-        pub_prim = a["public_primary"]
-        fac_per_100k = round((total_fac / pop) * 100_000, 2) if total_fac > 0 else None
-        people_per_fac = round(pop / total_fac) if total_fac > 0 else None
-        prim_per_100k = round((prim_fac / pop) * 100_000, 2) if prim_fac > 0 else None
-        people_per_prim = round(pop / prim_fac) if prim_fac > 0 else None
-        pub_prim_per_100k = round((pub_prim / pop) * 100_000, 2) if pub_prim > 0 else None
-
-        b26 = opt_float(h["approved_health_budget_2026_naira"])
-        s26 = opt_float(h["spending_h1_2026_naira"])
-        fp26 = opt_float(h["health_fiscal_priority_h1_2026_pct"])
-        b25 = opt_float(h["approved_health_budget_2025_naira"])
-        s25 = opt_float(h["spending_h1_2025_naira"])
-
-        ins26 = opt_int(h["insurance_enrolled_q3_2026"])
-        ins25 = opt_int(h["insurance_enrolled_q3_2025"])
-        ins_cov_pct = round((ins26 / pop) * 100, 2) if ins26 is not None else None
-        uninsured = (pop - ins26) if ins26 is not None else None
-
-        b26_per_person = round(b26 / pop, 2) if b26 is not None else None
-        s26_per_person = round(s26 / pop, 2) if s26 is not None else None
-        exec_h1_pct = round((s26 / b26) * 100, 2) if (s26 is not None and b26 is not None and b26 > 0) else None
-
-        states_out.append({
-            "state_code": sc,
-            "state": st,
-            "zone": s["zone"],
-            "population_2023": pop,
-            "facilities_total": total_fac,
-            "facilities_primary": prim_fac,
-            "facilities_secondary": a["secondary"],
-            "facilities_tertiary": a["tertiary"],
-            "facilities_missing_level": a["missing_level"],
-            "ownership_public": a["public"],
-            "ownership_public_primary": pub_prim,
-            "ownership_private": a["private"],
-            "ownership_faith_based": a["faith_based"],
-            "ownership_ngo": a["ngo"],
-            "ownership_unknown": a["unknown_ownership"],
-            "valid_coordinates": a["valid_coords"],
-            "valid_coordinate_pct": round((a["valid_coords"] / total_fac) * 100, 2) if total_fac > 0 else None,
-            "missing_type": a["missing_type"],
-            "missing_operating_status": a["missing_status"],
-            "facilities_per_100k": fac_per_100k,
-            "people_per_facility": people_per_fac,
-            "primary_per_100k": prim_per_100k,
-            "people_per_primary": people_per_prim,
-            "public_primary_per_100k": pub_prim_per_100k,
-            "approved_budget_2026_naira": b26,
-            "budget_2026_per_person_naira": b26_per_person,
-            "budget_2026_year": h["budget_2026_year"] or None,
-            "budget_2026_source_page": h["budget_2026_source_page"] or None,
-            "spending_h1_2026_naira": s26,
-            "spending_h1_2026_per_person_naira": s26_per_person,
-            "spending_h1_2026_year": h["spending_h1_2026_year"] or None,
-            "spending_h1_2026_source_page": h["spending_h1_2026_source_page"] or None,
-            "h1_2026_execution_pct": exec_h1_pct,
-            "health_fiscal_priority_h1_2026_pct": fp26,
-            "approved_budget_2025_naira": b25,
-            "spending_h1_2025_naira": s25,
-            "insurance_enrolled_q3_2026": ins26,
-            "insurance_coverage_pct_q3_2026": ins_cov_pct,
-            "uninsured_people_q3_2026_vs_2023_pop": uninsured,
-            "insurance_2026_year": h["insurance_2026_year"] or None,
-            "insurance_2026_source_page": h["insurance_2026_source_page"] or None,
-            "insurance_enrolled_q3_2025": ins25,
-        })
-
-    lgas_out = []
-    for la in sorted(lga_agg.values(), key=lambda x: (x["state"], x["lga"])):
-        cn = la["coord_n"]
-        lgas_out.append({
-            "lga_id": la["lga_id"],
-            "lga": la["lga"],
-            "state_code": la["state_code"],
-            "state": la["state"],
-            "total": la["total"],
-            "primary": la["primary"],
-            "secondary": la["secondary"],
-            "tertiary": la["tertiary"],
-            "public_tagged": la["public_tagged"],
-            "public_primary_tagged": la["public_primary_tagged"],
-            "private_tagged": la["private_tagged"],
-            "fbo_tagged": la["fbo_tagged"],
-            "ngo_tagged": la["ngo_tagged"],
-            "unknown_ownership": la["unknown_ownership"],
-            "missing_type": la["missing_type"],
-            "lat": round(la["lat_sum"] / cn, 4) if cn else None,
-            "lon": round(la["lon_sum"] / cn, 4) if cn else None,
-        })
-
-    c = validation["counts"]
-    pop_34 = sum(s["population_2023"] for s in states_out if s["approved_budget_2026_naira"] is not None)
-    summary_out = {
-        "generated_at": "2026-12-24",
-        "headlines": {
-            "who_total_facilities": c["who_published_total_facilities"],
-            "who_located_facilities": c["who_published_located_facilities"],
-            "who_unlocated_facilities": c["who_published_unlocated_facilities"],
-            "who_located_pct": round((c["who_published_located_facilities"] / c["who_published_total_facilities"]) * 100, 2),
-            "population_2023": c["population_2023_total"],
-            "facilities_per_100k_located": round((c["who_published_located_facilities"] / c["population_2023_total"]) * 100_000, 2),
-            "people_per_located_facility": round(c["population_2023_total"] / c["who_published_located_facilities"]),
-            "primary_facilities": c["level_breakdown"].get("Primary", 0),
-            "public_primary_tagged": sum(s["ownership_public_primary"] for s in states_out),
-            "unknown_ownership_count": c["missing_ownership"],
-            "unknown_ownership_pct": round((c["missing_ownership"] / c["facilities_in_table"]) * 100, 2),
-            "missing_operating_status_count": c["missing_operating_status"],
-            "missing_type_count": c["missing_facility_type"],
-            "lgas_count": c["lgas_in_facility_source"],
-            "insurance_enrolled_q3_2026": c["insurance_q3_2026_total"],
-            "insurance_enrolled_q3_2025": c["insurance_q3_2025_total"],
-            "insurance_coverage_pct_q3_2026": round((c["insurance_q3_2026_total"] / c["population_2023_total"]) * 100, 2),
-            "uninsured_q3_2026_vs_2023_pop": c["population_2023_total"] - c["insurance_q3_2026_total"],
-            "approved_budget_2026_total_naira": c["approved_health_budget_2026_total_naira"],
-            "approved_budget_2026_states_reporting": c["approved_health_budget_2026_states_reporting"],
-            "approved_budget_2026_per_person_34_states": round(c["approved_health_budget_2026_total_naira"] / pop_34, 2),
-            "spending_h1_2026_total_naira": c["spending_h1_2026_total_naira"],
-            "spending_h1_2026_states_reporting": c["spending_h1_2026_states_reporting"],
-            "spending_h1_2026_per_person_34_states": round(c["spending_h1_2026_total_naira"] / pop_34, 2),
-            "h1_2026_execution_pct_34_states": round((c["spending_h1_2026_total_naira"] / c["approved_health_budget_2026_total_naira"]) * 100, 2),
+    existing_files = {r["file_name"] for r in m_rows}
+    additions = [
+        {
+            "source_name": "geoBoundaries Nigeria ADM1 State Boundaries (GRID3)",
+            "file_name": "geoBoundaries-NGA-ADM1_simplified.geojson",
+            "source_url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NGA/ADM1/geoBoundaries-NGA-ADM1_simplified.geojson",
+            "download_date": "2026-12-24",
+            "sha256": sha256_file(RAW_DIR / "geoBoundaries-NGA-ADM1_simplified.geojson"),
+            "status": "downloaded",
+            "notes": "37 official ADM1 polygons (36 states + FCT), CC BY 4.0, simplified to web/public/data/nigeria_states.geojson",
         },
-        "validation": validation,
-        "manifest": manifest,
-    }
+        {
+            "source_name": "NBS / FMOH National Health Facility Survey (NHFS) 2023 Tables",
+            "file_name": "NHFS_2023_Tables.xlsx",
+            "source_url": "https://microdata.nigerianstat.gov.ng/index.php/catalog/149/download/1094",
+            "download_date": "2026-12-24",
+            "sha256": sha256_file(RAW_DIR / "NHFS_2023_Tables.xlsx"),
+            "status": "downloaded",
+            "notes": "Official NBS published state readiness tables (36 states + FCT): Essential Drugs, Basic Medical Equipment, and ANC Services (2023).",
+        },
+        {
+            "source_name": "Osun State Government Q1 2026 Budget Implementation Report",
+            "file_name": "Q1-2026-OSUN-STATE-BIR.pdf",
+            "source_url": "https://www.osunstate.gov.ng/wp-content/uploads/2026/04/Q1-2026-OSUN-STATE-BIR.pdf",
+            "download_date": "2026-12-24",
+            "sha256": "",
+            "status": "verified_online",
+            "notes": "Table 4 (p. 17) NCOA 052100000000 Ministry of Health 2026 Original Approved Budget = NGN 59,228,722,510.00. H1/Q2 2026 BIR not yet published; H1 spending left blank.",
+        },
+    ]
+    for add in additions:
+        if add["file_name"] not in existing_files:
+            m_rows.append(add)
 
-    (OUT_DIR / "summary.json").write_text(json.dumps(summary_out, separators=(",", ":")), encoding="utf-8")
-    (OUT_DIR / "states.json").write_text(json.dumps(states_out, separators=(",", ":")), encoding="utf-8")
-    (OUT_DIR / "lgas.json").write_text(json.dumps(lgas_out, separators=(",", ":")), encoding="utf-8")
-    cols_json = json.dumps(["id", "name", "state_code", "state", "lga", "type", "level", "ownership_group", "lat", "lon", "coord_flag"], separators=(",", ":"))
-    rows_lines = ",\n".join(json.dumps(r, separators=(",", ":")) for r in fac_tuples)
-    (OUT_DIR / "facilities.json").write_text(
-        f'{{"columns":{cols_json},"rows":[\n{rows_lines}\n]}}',
-        encoding="utf-8",
-    )
-    print("Wrote web JSON bundles to", OUT_DIR)
+    with manifest_path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=m_fields)
+        w.writeheader()
+        w.writerows(m_rows)
+    print(f"Updated {manifest_path} ({len(m_rows)} entries).")
+
+    # 5. Build simplified web/public/data/nigeria_states.geojson with canonical state_code/state/zone
+    raw_gj = json.loads((RAW_DIR / "geoBoundaries-NGA-ADM1_simplified.geojson").read_text(encoding="utf-8"))
+    out_features = []
+    matched = set()
+    for feat in raw_gj["features"]:
+        shape_name = feat["properties"].get("shapeName", "")
+        key = norm_state(shape_name)
+        assert key in by_norm, f"Unmatched GeoJSON state: {shape_name}"
+        st = by_norm[key]
+        matched.add(st["state_code"])
+        geom = feat["geometry"]
+        if geom["type"] == "Polygon":
+            new_coords = [round_ring(r) for r in geom["coordinates"]]
+        elif geom["type"] == "MultiPolygon":
+            new_coords = [[round_ring(r) for r in poly] for poly in geom["coordinates"]]
+        else:
+            raise ValueError(f"Unexpected geometry type: {geom['type']}")
+        out_features.append(
+            {
+                "type": "Feature",
+                "properties": {
+                    "state_code": st["state_code"],
+                    "state": st["state"],
+                    "zone": st["zone"],
+                    "shapeName": shape_name,
+                },
+                "geometry": {
+                    "type": geom["type"],
+                    "coordinates": new_coords,
+                },
+            }
+        )
+    assert len(matched) == 37, f"Expected 37 matched states, got {len(matched)}"
+    gj_out = {"type": "FeatureCollection", "features": out_features}
+    gj_path = WEB_DATA / "nigeria_states.geojson"
+    gj_path.write_text(json.dumps(gj_out, separators=(",", ":")), encoding="utf-8")
+    print(f"Wrote {gj_path} ({gj_path.stat().st_size / 1024:.1f} KB, 37/37 states matched).")
+
+    # 6. Sync all star-schema CSVs + manifest.csv + validation_summary.json into web/public/data/
+    csv_files = [
+        DATA_DIR / "dim_state.csv",
+        DATA_DIR / "dim_lga.csv",
+        DATA_DIR / "dim_population.csv",
+        DATA_DIR / "fact_state_health.csv",
+        DATA_DIR / "dim_facility.csv",
+        DATA_DIR / "fact_facility_snapshot.csv",
+        RAW_DIR / "manifest.csv",
+        DATA_DIR / "validation_summary.json",
+    ]
+    for src in csv_files:
+        dst = WEB_DATA / src.name
+        shutil.copy2(src, dst)
+        print(f"Synced {src.name} -> {dst} ({dst.stat().st_size / 1024:.1f} KB)")
+
+
+
+    # 7. Generate compact CSV rollups from dim_facility.csv for instant initial page load
+    # (while dim_facility.csv itself is lazy-loaded client-side for Facility Search)
+    from collections import defaultdict
+    st_agg: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    lga_agg: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    with (DATA_DIR / "dim_facility.csv").open(encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            sc = r["state_code"]
+            li = r["lga_id"]
+            lvl = (r["facility_level"] or "").strip()
+            own = (r["ownership_group"] or "Unknown").strip()
+            ft = (r["facility_type"] or "").strip()
+            os_val = (r["operating_status"] or "").strip()
+            cf = (r["coordinate_flag"] or "").strip()
+
+            st_agg[sc]["facilities_total"] += 1
+            if lvl == "Primary":
+                st_agg[sc]["facilities_primary"] += 1
+            elif lvl == "Secondary":
+                st_agg[sc]["facilities_secondary"] += 1
+            elif lvl == "Tertiary":
+                st_agg[sc]["facilities_tertiary"] += 1
+            else:
+                st_agg[sc]["facilities_missing_level"] += 1
+
+            if own == "Public":
+                st_agg[sc]["ownership_public"] += 1
+                if lvl == "Primary":
+                    st_agg[sc]["ownership_public_primary"] += 1
+            elif own == "Private":
+                st_agg[sc]["ownership_private"] += 1
+            elif own == "Faith-Based":
+                st_agg[sc]["ownership_faith_based"] += 1
+            elif own == "NGO / CBO":
+                st_agg[sc]["ownership_ngo"] += 1
+            else:
+                st_agg[sc]["ownership_unknown"] += 1
+
+            if cf == "valid":
+                st_agg[sc]["valid_coordinates"] += 1
+            if not ft:
+                st_agg[sc]["missing_type"] += 1
+            if not os_val:
+                st_agg[sc]["missing_operating_status"] += 1
+
+            lga_agg[li]["total"] += 1
+            if lvl == "Primary":
+                lga_agg[li]["primary"] += 1
+            elif lvl == "Secondary":
+                lga_agg[li]["secondary"] += 1
+            elif lvl == "Tertiary":
+                lga_agg[li]["tertiary"] += 1
+            if own == "Public":
+                lga_agg[li]["public_tagged"] += 1
+                if lvl == "Primary":
+                    lga_agg[li]["public_primary_tagged"] += 1
+            elif own == "Private":
+                lga_agg[li]["private_tagged"] += 1
+            elif own == "Faith-Based":
+                lga_agg[li]["fbo_tagged"] += 1
+            elif own == "NGO / CBO":
+                lga_agg[li]["ngo_tagged"] += 1
+            else:
+                lga_agg[li]["unknown_ownership"] += 1
+            if not ft:
+                lga_agg[li]["missing_type"] += 1
+
+    st_fields = [
+        "state_code", "facilities_total", "facilities_primary", "facilities_secondary",
+        "facilities_tertiary", "facilities_missing_level", "ownership_public",
+        "ownership_public_primary", "ownership_private", "ownership_faith_based",
+        "ownership_ngo", "ownership_unknown", "valid_coordinates", "missing_type",
+        "missing_operating_status",
+    ]
+    with (WEB_DATA / "agg_state_facilities.csv").open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=st_fields)
+        w.writeheader()
+        for r in dim_states:
+            sc = r["state_code"]
+            row = {"state_code": sc}
+            for k in st_fields[1:]:
+                row[k] = st_agg[sc].get(k, 0)
+            w.writerow(row)
+
+    lga_fields = [
+        "lga_id", "total", "primary", "secondary", "tertiary",
+        "public_tagged", "public_primary_tagged", "private_tagged",
+        "fbo_tagged", "ngo_tagged", "unknown_ownership", "missing_type",
+    ]
+    with (DATA_DIR / "dim_lga.csv").open(encoding="utf-8", newline="") as f:
+        dim_lgas = list(csv.DictReader(f))
+    with (WEB_DATA / "agg_lga_facilities.csv").open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=lga_fields)
+        w.writeheader()
+        for r in dim_lgas:
+            li = r["lga_id"]
+            row = {"lga_id": li}
+            for k in lga_fields[1:]:
+                row[k] = int(lga_agg[li].get(k, 0))
+            w.writerow(row)
+    print(f"Wrote agg_state_facilities.csv (37 rows) and agg_lga_facilities.csv ({len(dim_lgas)} rows).")
 
 
 if __name__ == "__main__":

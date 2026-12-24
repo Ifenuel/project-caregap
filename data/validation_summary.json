@@ -24,11 +24,6 @@
       "details": "dim_facility covers 37/37 canonical states"
     },
     {
-      "name": "lga_ids_unique",
-      "passed": true,
-      "details": "774 LGA rows, 774 unique state-scoped LGA IDs"
-    },
-    {
       "name": "no_duplicate_facility_ids",
       "passed": true,
       "details": "19618 rows, 19618 unique IDs"
@@ -54,9 +49,9 @@
       "details": "sum=221,250,127 vs published 221,250,127"
     },
     {
-      "name": "budgit_2026_budget_total",
+      "name": "approved_2026_budget_total",
       "passed": true,
-      "details": "sum=N3,070,181,748,304.67 across 34 states (blank: FCT, Osun, Rivers)"
+      "details": "sum=N3,129,410,470,814.67 across 35 states (34 BudgIT + Osun official Q1 2026 BIR; blank: FCT, Rivers)"
     },
     {
       "name": "budgit_h1_2026_spending_total",
@@ -64,9 +59,14 @@
       "details": "sum=N621,340,087,604.28 across 34 states (blank: FCT, Osun, Rivers)"
     },
     {
-      "name": "rivers_osun_fct_blank_not_zero",
+      "name": "unreported_budget_spending_blank_not_zero",
       "passed": true,
-      "details": "Missing 2026 budget/spending states kept blank: ['FCT', 'Osun', 'Rivers']"
+      "details": "Blank 2026 budgets: ['FCT', 'Rivers']; blank H1 2026 spending: ['FCT', 'Osun', 'Rivers']"
+    },
+    {
+      "name": "nhfs_2023_readiness_37_states",
+      "passed": true,
+      "details": "NHFS 2023 readiness populated for 37/37 states (Essential Drugs, Basic Equipment, ANC Services)"
     },
     {
       "name": "jar_q3_2026_insurance_total",
@@ -111,11 +111,10 @@
       "Missing": 1
     },
     "population_2023_total": 221250127,
-    "approved_health_budget_2026_total_naira": 3070181748304.67,
-    "approved_health_budget_2026_states_reporting": 34,
+    "approved_health_budget_2026_total_naira": 3129410470814.67,
+    "approved_health_budget_2026_states_reporting": 35,
     "approved_health_budget_2026_states_missing": [
       "FCT",
-      "Osun",
       "Rivers"
     ],
     "spending_h1_2026_total_naira": 621340087604.28,
@@ -127,6 +126,6 @@
     ],
     "insurance_q3_2026_total": 24098965,
     "insurance_q3_2025_total": 21101156,
-    "manifest_sources": 11
+    "manifest_sources": 13
   }
 }

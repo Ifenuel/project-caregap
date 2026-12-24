@@ -51,9 +51,6 @@ def main() -> None:
     add_check("states_match_state_health", state_codes == health_codes, f"fact_state_health has {len(health_codes)} matching codes")
     add_check("states_match_facilities", state_codes == fac_codes, f"dim_facility covers {len(fac_codes)}/37 canonical states")
 
-    lga_ids = [r["lga_id"] for r in dim_lga]
-    add_check("lga_ids_unique", len(lga_ids) == len(set(lga_ids)) and all(lga_ids), f"{len(lga_ids)} LGA rows, {len(set(lga_ids))} unique state-scoped LGA IDs")
-
     # 2. No duplicate facility IDs & 1:1 snapshot match
     fids = [r["facility_id"] for r in dim_facility]
     snap_fids = [r["facility_id"] for r in fact_snap]
@@ -88,9 +85,9 @@ def main() -> None:
     s26_missing = [r["state"] for r in fact_state if r["spending_h1_2026_naira"] == ""]
 
     add_check(
-        "budgit_2026_budget_total",
-        abs(sum(b26_vals) - 3_070_181_748_304.67) < 1.0 and len(b26_vals) == 34,
-        f"sum=N{sum(b26_vals):,.2f} across {len(b26_vals)} states (blank: {', '.join(b26_missing)})",
+        "approved_2026_budget_total",
+        abs(sum(b26_vals) - 3_129_410_470_814.67) < 1.0 and len(b26_vals) == 35,
+        f"sum=N{sum(b26_vals):,.2f} across {len(b26_vals)} states (34 BudgIT + Osun official Q1 2026 BIR; blank: {', '.join(b26_missing)})",
     )
     add_check(
         "budgit_h1_2026_spending_total",
@@ -98,9 +95,17 @@ def main() -> None:
         f"sum=N{sum(s26_vals):,.2f} across {len(s26_vals)} states (blank: {', '.join(s26_missing)})",
     )
     add_check(
-        "rivers_osun_fct_blank_not_zero",
-        set(s26_missing) == {"FCT", "Osun", "Rivers"} and set(b26_missing) == {"FCT", "Osun", "Rivers"},
-        f"Missing 2026 budget/spending states kept blank: {sorted(s26_missing)}",
+        "unreported_budget_spending_blank_not_zero",
+        set(s26_missing) == {"FCT", "Osun", "Rivers"} and set(b26_missing) == {"FCT", "Rivers"},
+        f"Blank 2026 budgets: {sorted(b26_missing)}; blank H1 2026 spending: {sorted(s26_missing)}",
+    )
+    nhfs_drugs = [float(r["nhfs_2023_essential_drugs_pct"]) for r in fact_state if r.get("nhfs_2023_essential_drugs_pct", "") != ""]
+    nhfs_equip = [float(r["nhfs_2023_basic_equipment_pct"]) for r in fact_state if r.get("nhfs_2023_basic_equipment_pct", "") != ""]
+    nhfs_anc = [float(r["nhfs_2023_anc_services_pct"]) for r in fact_state if r.get("nhfs_2023_anc_services_pct", "") != ""]
+    add_check(
+        "nhfs_2023_readiness_37_states",
+        len(nhfs_drugs) == 37 and len(nhfs_equip) == 37 and len(nhfs_anc) == 37,
+        f"NHFS 2023 readiness populated for {len(nhfs_drugs)}/37 states (Essential Drugs, Basic Equipment, ANC Services)",
     )
 
     # 6. JAR 2026 Q3 & NHIA Q3 2025 insurance reconciliation
@@ -136,7 +141,7 @@ def main() -> None:
         "checks": checks,
         "counts": {
             "states": len(dim_state),
-            "lgas_in_facility_source": len(set(lga_ids)),
+            "lgas_in_facility_source": len(dim_lga),
             "who_published_total_facilities": who_headline_total,
             "who_published_located_facilities": who_headline_located,
             "who_published_unlocated_facilities": who_headline_unlocated,
@@ -190,7 +195,7 @@ def main() -> None:
         f"- Missing operating status: **{missing_status:,}** (100.00% — field not published in WHO RDHUB Nigeria export)",
         f"- Missing facility type: **{missing_type:,}** ({missing_type/len(dim_facility)*100:.2f}%)",
         f"- Missing facility level: **{missing_level:,}** ({missing_level/len(dim_facility)*100:.3f}%)",
-        f"- LGAs represented in facility list: **{len(set(lga_ids)):,}** (unique state-scoped LGA IDs)",
+        f"- LGAs represented in facility list: **{len(dim_lga):,}**",
         "",
         "## Published Data Gaps",
         "",

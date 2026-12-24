@@ -10,15 +10,15 @@ Status: **PASS** (16/16 checks passed)
 | states_match_population | PASS | dim_population has 37 matching codes |
 | states_match_state_health | PASS | fact_state_health has 37 matching codes |
 | states_match_facilities | PASS | dim_facility covers 37/37 canonical states |
-| lga_ids_unique | PASS | 774 LGA rows, 774 unique state-scoped LGA IDs |
 | no_duplicate_facility_ids | PASS | 19618 rows, 19618 unique IDs |
 | facility_snapshot_1to1 | PASS | 19618 snapshot rows match dim_facility |
 | who_located_reconciles | PASS | dim_facility=19618 matches WHO RDHUB with_coordinates=19618 (published total=20732, unlocated omitted by API=1114) |
 | all_located_coords_in_nigeria | PASS | valid=19618, invalid_zero=0, invalid_outside_nigeria=0, missing_in_geojson=0 |
 | nbs_2023_population_total | PASS | sum=221,250,127 vs published 221,250,127 |
-| budgit_2026_budget_total | PASS | sum=N3,070,181,748,304.67 across 34 states (blank: FCT, Osun, Rivers) |
+| approved_2026_budget_total | PASS | sum=N3,129,410,470,814.67 across 35 states (34 BudgIT + Osun official Q1 2026 BIR; blank: FCT, Rivers) |
 | budgit_h1_2026_spending_total | PASS | sum=N621,340,087,604.28 across 34 states (blank: FCT, Osun, Rivers) |
-| rivers_osun_fct_blank_not_zero | PASS | Missing 2026 budget/spending states kept blank: ['FCT', 'Osun', 'Rivers'] |
+| unreported_budget_spending_blank_not_zero | PASS | Blank 2026 budgets: ['FCT', 'Rivers']; blank H1 2026 spending: ['FCT', 'Osun', 'Rivers'] |
+| nhfs_2023_readiness_37_states | PASS | NHFS 2023 readiness populated for 37/37 states (Essential Drugs, Basic Equipment, ANC Services) |
 | jar_q3_2026_insurance_total | PASS | sum=24,098,965 across 37 states vs published 24,098,965 |
 | nhia_q3_2025_insurance_total | PASS | sum=21,101,156 across 37 states vs published 21,101,156 |
 | all_state_health_numbers_have_year_and_page | PASS | missing provenance count=0 |
@@ -33,7 +33,7 @@ Status: **PASS** (16/16 checks passed)
 - Missing operating status: **19,618** (100.00% — field not published in WHO RDHUB Nigeria export)
 - Missing facility type: **137** (0.70%)
 - Missing facility level: **1** (0.005%)
-- LGAs represented in facility list: **774** (unique state-scoped LGA IDs)
+- LGAs represented in facility list: **774**
 
 ## Published Data Gaps
 
