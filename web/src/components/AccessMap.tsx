@@ -83,7 +83,6 @@ export function AccessMap({
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const geoLayerRef = useRef<L.GeoJSON | null>(null);
-  const fitDoneRef = useRef(false);
 
   const isDark = theme === "dark";
   const stateByCode = useMemo(() => new Map(states.map((s) => [s.state_code, s])), [states]);
@@ -152,15 +151,19 @@ export function AccessMap({
     };
   }, []);
 
-  // Keyless OpenStreetMap tiles. Dark mode uses a CSS filter on the tile pane only.
+  // Switch open CartoDB basemap tiles cleanly on Light/Dark toggle
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (tileLayerRef.current) {
       map.removeLayer(tileLayerRef.current);
     }
-    const layer = L.tileLayer("https://tile.openstreetmap.de/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors · Boundaries: geoBoundaries / GRID3 (CC BY 4.0)",
+    const tileUrl = isDark
+      ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+      : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
+    const layer = L.tileLayer(tileUrl, {
+      attribution: "&copy; OpenStreetMap contributors &copy; CARTO · Boundaries: geoBoundaries / GRID3 (CC BY 4.0)",
+      subdomains: "abcd",
       maxZoom: 12,
     });
     layer.addTo(map);
@@ -248,9 +251,8 @@ export function AccessMap({
     layer.addTo(map);
     geoLayerRef.current = layer;
 
-    if (!fitDoneRef.current) {
-      map.fitBounds(layer.getBounds(), { padding: [12, 12] });
-      fitDoneRef.current = true;
+    if (!map.getBounds().contains([9.082, 8.6753])) {
+      map.fitBounds(layer.getBounds(), { padding: [16, 16] });
     }
   }, [geojson, stateByCode, metric, minVal, maxVal, selectedCode, isDark]);
 
