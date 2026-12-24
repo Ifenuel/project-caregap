@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "leaflet.markercluster/dist/MarkerCluster.css";
+@import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+
+@layer base {
+  html,
+  body {
+    background-color: #F5F5F4;
+    color: #000000;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  .font-serif-editorial {
+    font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom teal Leaflet clusters matching CareGap NG accent (#0F766E) */
+.marker-cluster-small {
+  background-color: rgba(15, 118, 110, 0.22);
+}
+.marker-cluster-small div {
+  background-color: #0F766E;
+  color: #ffffff;
+  font-weight: 600;
+  font-family: "Inter", sans-serif;
+}
+.marker-cluster-medium {
+  background-color: rgba(17, 94, 89, 0.28);
+}
+.marker-cluster-medium div {
+  background-color: #115E59;
+  color: #ffffff;
+  font-weight: 600;
+  font-family: "Inter", sans-serif;
+}
+.marker-cluster-large {
+  background-color: rgba(19, 78, 74, 0.34);
+}
+.marker-cluster-large div {
+  background-color: #134E4A;
+  color: #ffffff;
+  font-weight: 600;
+  font-family: "Inter", sans-serif;
+}
