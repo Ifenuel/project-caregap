@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { sanitizeCsvCell } from "./sanitize";
 import type {
   FacilityRow,
   LgaRecord,
@@ -30,9 +31,8 @@ function optNum(v: string | undefined): number | null {
 }
 
 function optStr(v: string | undefined): string | null {
-  if (v === undefined || v === null) return null;
-  const trimmed = v.trim();
-  return trimmed === "" ? null : trimmed;
+  const cleaned = sanitizeCsvCell(v);
+  return cleaned === "" ? null : cleaned;
 }
 
 export async function loadCoreData(): Promise<{
@@ -246,16 +246,16 @@ export async function loadCoreData(): Promise<{
 export async function loadFacilitiesCsv(): Promise<FacilityRow[]> {
   const rows = await fetchCsv<Record<string, string>>("/data/dim_facility.csv");
   return rows.map((r) => ({
-    facility_id: r.facility_id ?? "",
-    facility_name: r.facility_name ?? "",
-    state_code: r.state_code ?? "",
-    state: r.state ?? "",
-    lga: r.lga ?? "",
+    facility_id: sanitizeCsvCell(r.facility_id),
+    facility_name: sanitizeCsvCell(r.facility_name),
+    state_code: sanitizeCsvCell(r.state_code),
+    state: sanitizeCsvCell(r.state),
+    lga: sanitizeCsvCell(r.lga),
     facility_type: optStr(r.facility_type),
     facility_level: optStr(r.facility_level),
-    ownership_group: r.ownership_group || "Unknown",
+    ownership_group: sanitizeCsvCell(r.ownership_group) || "Unknown",
     latitude: optNum(r.latitude),
     longitude: optNum(r.longitude),
-    coordinate_flag: r.coordinate_flag || "valid",
+    coordinate_flag: sanitizeCsvCell(r.coordinate_flag) || "valid",
   }));
 }

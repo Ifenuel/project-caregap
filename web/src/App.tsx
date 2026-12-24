@@ -8,6 +8,18 @@ import type {
   ThemeMode,
 } from "./types";
 import { loadCoreData, loadFacilitiesCsv } from "./utils/csvLoader";
+import {
+  VALID_COORDS,
+  VALID_LEVELS,
+  VALID_OWNERSHIPS,
+  sanitizeAllowed,
+  sanitizeLgaFilter,
+  sanitizePage,
+  sanitizeSearchQuery,
+  sanitizeSearchState,
+  sanitizeStateCode,
+  sanitizeTab,
+} from "./utils/sanitize";
 import { NationalOverview } from "./components/NationalOverview";
 import { StateProfile } from "./components/StateProfile";
 import { AccessMap } from "./components/AccessMap";
@@ -24,19 +36,17 @@ const TABS: { id: TabId; label: string }[] = [
 
 function readUrlState() {
   const sp = new URLSearchParams(window.location.search);
-  const rawTab = sp.get("tab") as TabId | null;
-  const tab: TabId = TABS.some((t) => t.id === rawTab) ? (rawTab as TabId) : "overview";
   return {
-    tab,
-    state: sp.get("state") || "NG-LA",
-    mapState: sp.get("mapState") || "NG-LA",
-    q: sp.get("q") || "",
-    searchState: sp.get("s_state") || "ALL",
-    lga: sp.get("lga") || "ALL",
-    ownership: sp.get("ownership") || "All",
-    level: sp.get("level") || "All",
-    coord: sp.get("coord") || "All",
-    page: Math.max(1, Number.parseInt(sp.get("page") || "1", 10) || 1),
+    tab: sanitizeTab(sp.get("tab")),
+    state: sanitizeStateCode(sp.get("state"), "NG-LA"),
+    mapState: sanitizeStateCode(sp.get("mapState"), "NG-LA"),
+    q: sanitizeSearchQuery(sp.get("q")),
+    searchState: sanitizeSearchState(sp.get("s_state")),
+    lga: sanitizeLgaFilter(sp.get("lga")),
+    ownership: sanitizeAllowed(sp.get("ownership"), VALID_OWNERSHIPS, "All"),
+    level: sanitizeAllowed(sp.get("level"), VALID_LEVELS, "All"),
+    coord: sanitizeAllowed(sp.get("coord"), VALID_COORDS, "All"),
+    page: sanitizePage(sp.get("page")),
   };
 }
 

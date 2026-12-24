@@ -1,4 +1,5 @@
 import type { SummaryData } from "../types";
+import { safeExternalUrl } from "../utils/sanitize";
 import { fmtInt } from "../utils/format";
 
 interface Props {
@@ -180,18 +181,21 @@ export function NotesAndSources({ summary }: Props) {
               {summary.manifest.map((m, idx) => (
                 <tr key={`${m.file_name}-${idx}`}>
                   <td className="py-2.5 px-3">
-                    {m.source_url ? (
-                      <a
-                        href={m.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium text-[var(--cg-accent)] hover:underline"
-                      >
-                        {m.source_name}
-                      </a>
-                    ) : (
-                      <span className="font-medium">{m.source_name}</span>
-                    )}
+                    {(() => {
+                      const safeUrl = safeExternalUrl(m.source_url);
+                      return safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[var(--cg-accent)] hover:underline"
+                        >
+                          {m.source_name}
+                        </a>
+                      ) : (
+                        <span className="font-medium">{m.source_name}</span>
+                      );
+                    })()}
                   </td>
                   <td className="py-2.5 px-3 font-mono-data whitespace-nowrap">{m.download_date}</td>
                   <td className="py-2.5 px-3 font-mono-data whitespace-nowrap">{m.status}</td>

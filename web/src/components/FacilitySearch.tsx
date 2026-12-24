@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { FacilityRow, LgaRecord, StateRecord } from "../types";
 import { fmtInt } from "../utils/format";
+import { sanitizeSearchQuery } from "../utils/sanitize";
 
 interface Props {
   states: StateRecord[];
@@ -125,7 +126,8 @@ export function FacilitySearch({
               id="fac-q"
               type="search"
               value={query}
-              onChange={(e) => onUpdateParams({ q: e.target.value, page: 1 })}
+              maxLength={100}
+              onChange={(e) => onUpdateParams({ q: sanitizeSearchQuery(e.target.value), page: 1 })}
               placeholder="e.g. General Hospital, Surulere, HFL_"
               className="w-full min-h-[44px] px-3 py-2 text-xs rounded-[2px] border border-[var(--cg-border-strong)] bg-[var(--cg-surface)] text-[var(--cg-text)]"
             />

@@ -1,3 +1,4 @@
+import { escapeHtml } from "../utils/sanitize";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import type { LgaRecord, StateRecord, ThemeMode } from "../types";
@@ -81,7 +82,6 @@ export function AccessMap({
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const geoLayerRef = useRef<L.GeoJSON | null>(null);
 
   const isDark = theme === "dark";
@@ -141,34 +141,16 @@ export function AccessMap({
       maxZoom: 10,
       scrollWheelZoom: false,
       zoomControl: true,
+      attributionControl: true,
     });
+    map.attributionControl.setPrefix("Boundaries: geoBoundaries / GRID3 (CC BY 4.0)");
     mapRef.current = map;
     return () => {
       map.remove();
       mapRef.current = null;
-      tileLayerRef.current = null;
       geoLayerRef.current = null;
     };
   }, []);
-
-  // Switch open CartoDB basemap tiles cleanly on Light/Dark toggle
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
-    }
-    const tileUrl = isDark
-      ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
-      : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
-    const layer = L.tileLayer(tileUrl, {
-      attribution: "&copy; OpenStreetMap contributors &copy; CARTO · Boundaries: geoBoundaries / GRID3 (CC BY 4.0)",
-      subdomains: "abcd",
-      maxZoom: 12,
-    });
-    layer.addTo(map);
-    tileLayerRef.current = layer;
-  }, [isDark]);
 
   // Render clickable 37-state choropleth layer
   useEffect(() => {
@@ -205,12 +187,12 @@ export function AccessMap({
 
         const tooltipHtml = `
           <div style="min-width:190px;line-height:1.4">
-            <div style="font-weight:700;font-size:13px">${st.state} <span style="font-weight:400;opacity:.75;font-size:11px">(${st.zone})</span></div>
+            <div style="font-weight:700;font-size:13px">${escapeHtml(st.state)} <span style="font-weight:400;opacity:.75;font-size:11px">(${escapeHtml(st.zone)})</span></div>
             <div style="margin-top:4px;font-family:'IBM Plex Mono',monospace;font-size:11px">
-              <div>Enrolment (Q3 2026): <strong>${fmtInt(st.insurance_enrolled_q3_2026)}</strong> (${fmtPct(st.insurance_coverage_pct_q3_2026)})</div>
-              <div>Facilities (2026): <strong>${fmtInt(st.facilities_total)}</strong> (${fmtDec(st.facilities_per_100k)}/100k)</div>
-              <div>Population (2023): <strong>${fmtPopCompact(st.population_2023)}</strong></div>
-              <div>2026 Health Budget: <strong>${fmtNairaCompact(st.approved_budget_2026_naira)}</strong></div>
+              <div>Enrolment (Q3 2026): <strong>${escapeHtml(fmtInt(st.insurance_enrolled_q3_2026))}</strong> (${escapeHtml(fmtPct(st.insurance_coverage_pct_q3_2026))})</div>
+              <div>Facilities (2026): <strong>${escapeHtml(fmtInt(st.facilities_total))}</strong> (${escapeHtml(fmtDec(st.facilities_per_100k))}/100k)</div>
+              <div>Population (2023): <strong>${escapeHtml(fmtPopCompact(st.population_2023))}</strong></div>
+              <div>2026 Health Budget: <strong>${escapeHtml(fmtNairaCompact(st.approved_budget_2026_naira))}</strong></div>
             </div>
           </div>
         `;
@@ -305,7 +287,7 @@ export function AccessMap({
           {mapError ? (
             <div className="p-10 text-center text-sm text-[var(--cg-text)]">{mapError}</div>
           ) : (
-            <div ref={mapContainerRef} className="w-full h-[420px] sm:h-[520px] z-0" />
+            <div ref={mapContainerRef} className="w-full h-[420px] sm:h-[520px] z-0 !bg-[var(--cg-surface-alt)]" />
           )}
 
           {/* Legend */}
