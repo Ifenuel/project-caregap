@@ -1,4 +1,4 @@
-import type { TabId } from "../types";
+import type { StateMetricGroup, TabId } from "../types";
 
 export const VALID_TABS: readonly TabId[] = ["overview", "map", "state", "search", "notes"] as const;
 
@@ -102,4 +102,19 @@ export function safeExternalUrl(raw: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+export const VALID_STATE_GROUPS: readonly StateMetricGroup[] = [
+  "insurance",
+  "facilities",
+  "budget",
+  "population",
+  "diseases",
+] as const;
+
+export function sanitizeStateGroup(raw: string | null | undefined): StateMetricGroup {
+  if (raw && (VALID_STATE_GROUPS as readonly string[]).includes(raw)) {
+    return raw as StateMetricGroup;
+  }
+  return "insurance";
 }

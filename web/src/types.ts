@@ -105,7 +105,51 @@ export interface StateRecord {
   nhfs_2023_anc_services_pct: number | null;
   readiness_2023_year: string | null;
   readiness_2023_source: string | null;
+  // Disease & immunization
+  vacc_fully_basic_2025_pct: number | null;
+  vacc_bcg_2025_pct: number | null;
+  vacc_dpt3_2025_pct: number | null;
+  vacc_measles_2025_pct: number | null;
+  vacc_zero_dose_2025_pct: number | null;
+  vacc_fully_basic_2024_pct: number | null;
+  vacc_zero_dose_2024_pct: number | null;
+  malaria_hh_with_itn_2024_pct: number | null;
+  malaria_u5_slept_itn_2024_pct: number | null;
+  malaria_u5_fever_treatment_sought_2024_pct: number | null;
+  malaria_u5_fever_took_act_2024_pct: number | null;
+  malaria_iptp_3plus_2024_pct: number | null;
+  malaria_prevalence_microscopy_2021_pct: number | null;
+  malaria_prevalence_rdt_2021_pct: number | null;
+  cholera_suspected_cases_2025_w09: number | null;
+  cholera_deaths_2025_w09: number | null;
+  cholera_cfr_2025_w09_pct: number | null;
+  cholera_outbreak_status_2025_w09: string | null;
+  // Workforce & NHFS readiness
+  doctors_in_post_2026: number | null;
+  nurses_in_post_2026: number | null;
+  midwives_in_post_2026: number | null;
+  pharmacists_in_post_2026: number | null;
+  lab_scientists_in_post_2026: number | null;
+  chws_in_post_2026: number | null;
+  doctors_per_10k_pop_2026: number | null;
+  nurses_midwives_per_10k_pop_2026: number | null;
+  workforce_2026_reporting_status: string | null;
+  workforce_2026_source_page: string | null;
+  nhfs_2023_essential_drugs_primary_pct: number | null;
+  nhfs_2023_essential_drugs_secondary_pct: number | null;
+  nhfs_2023_oxytocin_mgso4_delivery_total_pct: number | null;
+  nhfs_2023_sba_including_chew_primary_pct: number | null;
+  nhfs_2023_sba_including_chew_secondary_pct: number | null;
+  nhfs_2023_sba_including_chew_total_pct: number | null;
+  // Out-of-pocket spending
+  oop_outpatient_per_capita_2025_26_naira: number | null;
+  oop_inpatient_per_capita_2025_26_naira: number | null;
+  oop_total_per_capita_2025_26_naira: number | null;
+  oop_female_total_per_capita_2025_26_naira: number | null;
+  oop_male_total_per_capita_2025_26_naira: number | null;
 }
+
+export type StateMetricGroup = "insurance" | "facilities" | "budget" | "population" | "diseases";
 
 export interface LgaRecord {
   lga_id: string;

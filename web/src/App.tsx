@@ -18,6 +18,7 @@ import {
   sanitizeSearchQuery,
   sanitizeSearchState,
   sanitizeStateCode,
+  sanitizeStateGroup,
   sanitizeTab,
 } from "./utils/sanitize";
 import { NationalOverview } from "./components/NationalOverview";
@@ -39,6 +40,7 @@ function readUrlState() {
   return {
     tab: sanitizeTab(sp.get("tab")),
     state: sanitizeStateCode(sp.get("state"), "NG-LA"),
+    group: sanitizeStateGroup(sp.get("group")),
     mapState: sanitizeStateCode(sp.get("mapState"), "NG-LA"),
     q: sanitizeSearchQuery(sp.get("q")),
     searchState: sanitizeSearchState(sp.get("s_state")),
@@ -293,6 +295,9 @@ export function App() {
             {urlState.tab === "state" && (
               <StateProfile
                 states={states}
+                lgas={lgas}
+                initialGroup={urlState.group}
+                onChangeGroup={(group) => updateUrl({ group: group === "insurance" ? null : group })}
                 selectedStateCode={urlState.state}
                 theme={theme}
                 onChangeState={(code) => updateUrl({ state: code })}

@@ -48,6 +48,9 @@ export async function loadCoreData(): Promise<{
     aggState,
     aggLga,
     manifestRows,
+    diseaseRows,
+    workforceRows,
+    oopRows,
     valRes,
   ] = await Promise.all([
     fetchCsv<Record<string, string>>("/data/dim_state.csv"),
@@ -57,6 +60,9 @@ export async function loadCoreData(): Promise<{
     fetchCsv<Record<string, string>>("/data/agg_state_facilities.csv"),
     fetchCsv<Record<string, string>>("/data/agg_lga_facilities.csv"),
     fetchCsv<Record<string, string>>("/data/manifest.csv"),
+    fetchCsv<Record<string, string>>("/data/fact_state_disease_immunization.csv"),
+    fetchCsv<Record<string, string>>("/data/fact_state_workforce_readiness.csv"),
+    fetchCsv<Record<string, string>>("/data/fact_state_oop_spending.csv"),
     fetch("/data/validation_summary.json").then((r) => {
       if (!r.ok) throw new Error("Failed to fetch validation_summary.json");
       return r.json();
@@ -67,11 +73,17 @@ export async function loadCoreData(): Promise<{
   const healthByCode = new Map(factHealth.map((r) => [r.state_code, r]));
   const facByCode = new Map(aggState.map((r) => [r.state_code, r]));
   const lgaAggById = new Map(aggLga.map((r) => [r.lga_id, r]));
+  const diseaseByCode = new Map(diseaseRows.map((r) => [sanitizeCsvCell(r.state_code), r]));
+  const workforceByCode = new Map(workforceRows.map((r) => [sanitizeCsvCell(r.state_code), r]));
+  const oopByCode = new Map(oopRows.map((r) => [sanitizeCsvCell(r.state_code), r]));
 
   const states: StateRecord[] = dimStates.map((st) => {
     const sc = st.state_code;
     const pop = Number(popByCode.get(sc)?.population_2023 ?? 0);
     const h = healthByCode.get(sc) ?? {};
+    const d = diseaseByCode.get(sc) ?? {};
+    const w = workforceByCode.get(sc) ?? {};
+    const o = oopByCode.get(sc) ?? {};
     const f = facByCode.get(sc) ?? {};
 
     const total = Number(f.facilities_total ?? 0);
@@ -144,6 +156,48 @@ export async function loadCoreData(): Promise<{
       nhfs_2023_anc_services_pct: optNum(h.nhfs_2023_anc_services_pct),
       readiness_2023_year: optStr(h.readiness_2023_year),
       readiness_2023_source: optStr(h.readiness_2023_source),
+      // Disease & immunization (fact_state_disease_immunization.csv)
+      vacc_fully_basic_2025_pct: optNum(d.vacc_fully_basic_2025_pct),
+      vacc_bcg_2025_pct: optNum(d.vacc_bcg_2025_pct),
+      vacc_dpt3_2025_pct: optNum(d.vacc_dpt3_2025_pct),
+      vacc_measles_2025_pct: optNum(d.vacc_measles_2025_pct),
+      vacc_zero_dose_2025_pct: optNum(d.vacc_zero_dose_2025_pct),
+      vacc_fully_basic_2024_pct: optNum(d.vacc_fully_basic_2024_pct),
+      vacc_zero_dose_2024_pct: optNum(d.vacc_zero_dose_2024_pct),
+      malaria_hh_with_itn_2024_pct: optNum(d.malaria_hh_with_itn_2024_pct),
+      malaria_u5_slept_itn_2024_pct: optNum(d.malaria_u5_slept_itn_2024_pct),
+      malaria_u5_fever_treatment_sought_2024_pct: optNum(d.malaria_u5_fever_treatment_sought_2024_pct),
+      malaria_u5_fever_took_act_2024_pct: optNum(d.malaria_u5_fever_took_act_2024_pct),
+      malaria_iptp_3plus_2024_pct: optNum(d.malaria_iptp_3plus_2024_pct),
+      malaria_prevalence_microscopy_2021_pct: optNum(d.malaria_prevalence_microscopy_2021_pct),
+      malaria_prevalence_rdt_2021_pct: optNum(d.malaria_prevalence_rdt_2021_pct),
+      cholera_suspected_cases_2025_w09: optNum(d.cholera_suspected_cases_2025_w09),
+      cholera_deaths_2025_w09: optNum(d.cholera_deaths_2025_w09),
+      cholera_cfr_2025_w09_pct: optNum(d.cholera_cfr_2025_w09_pct),
+      cholera_outbreak_status_2025_w09: optStr(d.cholera_outbreak_status_2025_w09),
+      // Workforce & NHFS readiness (fact_state_workforce_readiness.csv)
+      doctors_in_post_2026: optNum(w.doctors_in_post_2026),
+      nurses_in_post_2026: optNum(w.nurses_in_post_2026),
+      midwives_in_post_2026: optNum(w.midwives_in_post_2026),
+      pharmacists_in_post_2026: optNum(w.pharmacists_in_post_2026),
+      lab_scientists_in_post_2026: optNum(w.lab_scientists_in_post_2026),
+      chws_in_post_2026: optNum(w.chws_in_post_2026),
+      doctors_per_10k_pop_2026: optNum(w.doctors_per_10k_pop_2026),
+      nurses_midwives_per_10k_pop_2026: optNum(w.nurses_midwives_per_10k_pop_2026),
+      workforce_2026_reporting_status: optStr(w.workforce_2026_reporting_status),
+      workforce_2026_source_page: optStr(w.workforce_2026_source_page),
+      nhfs_2023_essential_drugs_primary_pct: optNum(w.nhfs_2023_essential_drugs_primary_pct),
+      nhfs_2023_essential_drugs_secondary_pct: optNum(w.nhfs_2023_essential_drugs_secondary_pct),
+      nhfs_2023_oxytocin_mgso4_delivery_total_pct: optNum(w.nhfs_2023_oxytocin_mgso4_delivery_total_pct),
+      nhfs_2023_sba_including_chew_primary_pct: optNum(w.nhfs_2023_sba_including_chew_primary_pct),
+      nhfs_2023_sba_including_chew_secondary_pct: optNum(w.nhfs_2023_sba_including_chew_secondary_pct),
+      nhfs_2023_sba_including_chew_total_pct: optNum(w.nhfs_2023_sba_including_chew_total_pct),
+      // Out-of-pocket spending (fact_state_oop_spending.csv)
+      oop_outpatient_per_capita_2025_26_naira: optNum(o.oop_outpatient_per_capita_2025_26_naira),
+      oop_inpatient_per_capita_2025_26_naira: optNum(o.oop_inpatient_per_capita_2025_26_naira),
+      oop_total_per_capita_2025_26_naira: optNum(o.oop_total_per_capita_2025_26_naira),
+      oop_female_total_per_capita_2025_26_naira: optNum(o.oop_female_total_per_capita_2025_26_naira),
+      oop_male_total_per_capita_2025_26_naira: optNum(o.oop_male_total_per_capita_2025_26_naira),
     };
   });
 

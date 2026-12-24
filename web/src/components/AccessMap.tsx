@@ -250,7 +250,7 @@ export function AccessMap({
               Interactive Nigeria 37-State Health Access Map
             </h2>
             <p className="text-xs text-[var(--cg-text-muted)]">
-              Official geoBoundaries / GRID3 ADM1 state polygons (36 states + FCT). Hover to compare; click any state to inspect its full metrics and LGA breakdown.
+              Official geoBoundaries / GRID3 ADM1 state polygons (36 states + FCT). Hover to compare; click any state for a compact summary, then open its State Detail.
             </p>
           </div>
           <span className="font-mono-data text-[11px] px-2 py-1 border border-[var(--cg-border)] text-[var(--cg-text-muted)] self-start">
@@ -329,85 +329,72 @@ export function AccessMap({
                   onClick={() => onOpenStateProfile(selectedState.state_code)}
                   className="min-h-[44px] px-3 py-1.5 rounded-[2px] bg-[var(--cg-accent)] text-white dark:text-[#161616] text-xs font-semibold hover:opacity-90 shrink-0"
                 >
-                  Open State Profile →
+                  Open State Detail →
                 </button>
               </div>
 
-              {/* Structured 2-column metric grid */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="p-3 bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px]">
-                  <p className="text-[11px] text-[var(--cg-text-muted)] uppercase">
-                    Insurance (Q3 2026)
-                  </p>
-                  <p className="mt-1 text-lg font-mono-data font-semibold text-[var(--cg-accent)]">
-                    {fmtPct(selectedState.insurance_coverage_pct_q3_2026)}
-                  </p>
-                  <p className="text-[11px] font-mono-data text-[var(--cg-text-muted)]">
-                    {fmtInt(selectedState.insurance_enrolled_q3_2026)} enrolled
-                  </p>
-                </div>
-
-                <div className="p-3 bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px]">
-                  <p className="text-[11px] text-[var(--cg-text-muted)] uppercase">
-                    Uninsured Gap
-                  </p>
-                  <p className="mt-1 text-lg font-mono-data font-semibold text-[var(--cg-text)]">
-                    {fmtPopCompact(selectedState.uninsured_people_q3_2026_vs_2023_pop)}
-                  </p>
-                  <p className="text-[11px] font-mono-data text-[var(--cg-text-muted)]">
-                    vs {fmtPopCompact(selectedState.population_2023)} (2023 pop.)
-                  </p>
-                </div>
-
-                <div className="p-3 bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px]">
-                  <p className="text-[11px] text-[var(--cg-text-muted)] uppercase">
-                    Facilities (2026)
-                  </p>
-                  <p className="mt-1 text-lg font-mono-data font-semibold text-[var(--cg-text)]">
-                    {fmtInt(selectedState.facilities_total)}
-                  </p>
-                  <p className="text-[11px] font-mono-data text-[var(--cg-text-muted)]">
-                    {fmtDec(selectedState.facilities_per_100k)}/100k · {fmtInt(selectedState.facilities_primary)} Primary
-                  </p>
-                </div>
-
-                <div className="p-3 bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px]">
-                  <p className="text-[11px] text-[var(--cg-text-muted)] uppercase">
-                    Readiness (NHFS 2023)
-                  </p>
-                  <p className="mt-1 text-lg font-mono-data font-semibold text-[var(--cg-text)]">
-                    {fmtPct(selectedState.nhfs_2023_essential_drugs_pct)}
-                  </p>
-                  <p className="text-[11px] font-mono-data text-[var(--cg-text-muted)]">
-                    Drugs · Equip: {fmtPct(selectedState.nhfs_2023_basic_equipment_pct)}
-                  </p>
-                </div>
-
-                <div className="p-3 bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px]">
-                  <p className="text-[11px] text-[var(--cg-text-muted)] uppercase">
-                    2026 Health Budget
-                  </p>
-                  <p className="mt-1 text-lg font-mono-data font-semibold text-[var(--cg-text)]">
-                    {fmtNairaCompact(selectedState.approved_budget_2026_naira)}
-                  </p>
-                  <p className="text-[11px] font-mono-data text-[var(--cg-text-muted)]">
-                    {fmtNairaPerPerson(selectedState.budget_2026_per_person_naira)} / person
-                  </p>
-                </div>
-
-                <div className="p-3 bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px]">
-                  <p className="text-[11px] text-[var(--cg-text-muted)] uppercase">
-                    H1 2026 Spending
-                  </p>
-                  <p className="mt-1 text-lg font-mono-data font-semibold text-[var(--cg-text)]">
-                    {fmtNairaCompact(selectedState.spending_h1_2026_naira)}
-                  </p>
-                  <p className="text-[11px] font-mono-data text-[var(--cg-text-muted)]">
-                    {fmtNairaPerPerson(selectedState.spending_h1_2026_per_person_naira)}/p · Exec:{" "}
-                    {fmtPct(selectedState.h1_2026_execution_pct)}
-                  </p>
-                </div>
+              {/* Compact state summary (one table, no scattered cards) */}
+              <div className="border border-[var(--cg-border)] rounded-[2px] overflow-hidden">
+                <table className="w-full text-left border-collapse text-xs">
+                  <caption className="sr-only">Summary indicators for {selectedState.state}</caption>
+                  <tbody className="divide-y divide-[var(--cg-border)]">
+                    {[
+                      {
+                        label: "Insurance coverage",
+                        period: "Q3 2026",
+                        value: fmtPct(selectedState.insurance_coverage_pct_q3_2026),
+                        note: `${fmtInt(selectedState.insurance_enrolled_q3_2026)} enrolled · ${fmtPopCompact(selectedState.uninsured_people_q3_2026_vs_2023_pop)} not enrolled`,
+                      },
+                      {
+                        label: "Located facilities",
+                        period: "Dec 2026",
+                        value: fmtInt(selectedState.facilities_total),
+                        note: `${fmtDec(selectedState.facilities_per_100k)} / 100k · ${fmtInt(selectedState.facilities_primary)} primary`,
+                      },
+                      {
+                        label: "Approved health budget",
+                        period: "2026",
+                        value: fmtNairaCompact(selectedState.approved_budget_2026_naira),
+                        note: `${fmtNairaPerPerson(selectedState.budget_2026_per_person_naira)} / person`,
+                      },
+                      {
+                        label: "H1 actual spending",
+                        period: "H1 2026",
+                        value: fmtNairaCompact(selectedState.spending_h1_2026_naira),
+                        note: `Execution ${fmtPct(selectedState.h1_2026_execution_pct)}`,
+                      },
+                      {
+                        label: "Population",
+                        period: "2023 NBS",
+                        value: fmtInt(selectedState.population_2023),
+                        note: `${stateLgas.length} LGAs`,
+                      },
+                      {
+                        label: "Essential drugs available",
+                        period: "NHFS 2023",
+                        value: fmtPct(selectedState.nhfs_2023_essential_drugs_pct),
+                        note: `Basic equipment ${fmtPct(selectedState.nhfs_2023_basic_equipment_pct)}`,
+                      },
+                    ].map((row) => (
+                      <tr key={row.label} className="align-top">
+                        <td className="py-2 px-3">
+                          <div className="font-medium text-[var(--cg-text)]">{row.label}</div>
+                          <div className="text-[11px] text-[var(--cg-text-muted)]">{row.note}</div>
+                        </td>
+                        <td className="py-2 px-2 text-[11px] font-mono-data text-[var(--cg-text-muted)] whitespace-nowrap">
+                          {row.period}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono-data font-semibold text-[var(--cg-text)] whitespace-nowrap">
+                          {row.value}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
+              <p className="text-[11px] text-[var(--cg-text-muted)]">
+                Open State Detail for insurance, facilities, budget, population, and disease panels.
+              </p>
 
               {/* Inline LGA Facility Table for Selected State */}
               <div>
