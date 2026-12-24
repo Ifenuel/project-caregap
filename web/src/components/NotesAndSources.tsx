@@ -12,7 +12,11 @@ const MEASURES = [
   },
   {
     name: "Public primary facilities per 100,000 people",
-    def: "(Explicitly tagged Public + Primary facilities ÷ NBS 2023 population) × 100,000. Because 98.29% of WHO RDHUB Nigeria records carry Unknown ownership, CareGap NG reports both All Primary Facilities and explicitly tagged Public Primary Facilities separately without assuming Unknown equals Public.",
+    def: "(Explicitly tagged Public + Primary facilities ÷ NBS 2023 population) × 100,000. Only 42 records are explicitly tagged Public Primary and 98.29% of records carry Unknown ownership. CareGap NG therefore reports people per listed primary facility and shows the tagged Public Primary count separately. Unknown ownership is never treated as Public.",
+  },
+  {
+    name: "State boundary polygons",
+    def: "37 ADM1 polygons (36 states and FCT) from GeoBoundaries NGA ADM1, sourced from GRID3 (CC BY 4.0). Used for the state choropleth and state selection on the Access Map.",
   },
   {
     name: "Share of facilities with valid coordinates",
@@ -113,6 +117,10 @@ export function NotesAndSources({ summary }: Props) {
             projections only. LGA tables report exact facility counts without fabricated LGA population denominators or
             synthetic boundary polygons.
           </li>
+          <li>
+            <strong>State boundaries:</strong> The Access Map uses GeoBoundaries NGA ADM1 polygons sourced from GRID3.
+            The 37 state shapes make the country outline and each state clear on phone and desktop.
+          </li>
         </ul>
       </section>
 
@@ -152,7 +160,7 @@ export function NotesAndSources({ summary }: Props) {
       <section className="bg-white border border-stone-200 rounded-lg overflow-hidden">
         <div className="p-6 border-b border-stone-200">
           <h2 className="text-xl font-serif-editorial font-bold text-black">
-            Official Source Manifest &amp; SHA-256 Hashes
+            Source Manifest &amp; SHA-256 Hashes
           </h2>
           <p className="mt-1 text-xs text-stone-600">
             Exact source URLs, download dates, file names, access status, and SHA-256 checksums recorded in{" "}

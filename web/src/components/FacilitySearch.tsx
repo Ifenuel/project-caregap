@@ -102,7 +102,7 @@ export function FacilitySearch({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
           <div className="sm:col-span-2">
             <label htmlFor="fac-search-q" className="block text-xs font-medium text-stone-700 mb-1">
               Facility name, ID, LGA or type
@@ -133,7 +133,7 @@ export function FacilitySearch({
               }
               className="min-h-[44px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-black focus:border-[#0F766E] focus:outline-none"
             >
-              <option value="ALL">All 37 states</option>
+              <option value="ALL">All 36 states &amp; FCT</option>
               {states.map((s) => (
                 <option key={s.state_code} value={s.state_code}>
                   {s.state}
@@ -197,6 +197,25 @@ export function FacilitySearch({
                   {l}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="fac-coord" className="block text-xs font-medium text-stone-700 mb-1">
+              Coordinates
+            </label>
+            <select
+              id="fac-coord"
+              value={coordStatus}
+              onChange={(e) =>
+                onUpdateParams({ coord: e.target.value === "All" ? null : e.target.value, page: 1 })
+              }
+              className="min-h-[44px] w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-black focus:border-[#0F766E] focus:outline-none"
+            >
+              <option value="All">All statuses</option>
+              <option value="valid">Valid</option>
+              <option value="missing">Missing</option>
+              <option value="invalid">Invalid</option>
             </select>
           </div>
         </div>

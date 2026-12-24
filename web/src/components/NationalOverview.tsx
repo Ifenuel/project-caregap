@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { StateRecord, SummaryData } from "../types";
 import { fmtDec, fmtInt, fmtNairaCompact, fmtNairaPerPerson, fmtPct, fmtPopCompact } from "../utils/format";
+import { DashboardCharts } from "./DashboardCharts";
 
 interface Props {
   summary: SummaryData;
@@ -186,6 +187,9 @@ export function NationalOverview({ summary, states, onSelectState }: Props) {
           </div>
         </div>
       </section>
+
+      {/* Interactive charts */}
+      <DashboardCharts states={states} onSelectState={onSelectState} />
 
       {/* State Ranking Table */}
       <section className="bg-white border border-stone-200 rounded-lg overflow-hidden">
