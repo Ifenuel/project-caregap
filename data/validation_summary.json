@@ -1,7 +1,7 @@
 {
   "all_passed": true,
-  "checks_passed": 15,
-  "checks_total": 15,
+  "checks_passed": 16,
+  "checks_total": 16,
   "checks": [
     {
       "name": "dim_state_37_rows",
@@ -22,6 +22,11 @@
       "name": "states_match_facilities",
       "passed": true,
       "details": "dim_facility covers 37/37 canonical states"
+    },
+    {
+      "name": "lga_ids_unique",
+      "passed": true,
+      "details": "774 LGA rows, 774 unique state-scoped LGA IDs"
     },
     {
       "name": "no_duplicate_facility_ids",
@@ -122,6 +127,6 @@
     ],
     "insurance_q3_2026_total": 24098965,
     "insurance_q3_2025_total": 21101156,
-    "manifest_sources": 10
+    "manifest_sources": 11
   }
 }

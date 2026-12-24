@@ -1,6 +1,6 @@
 # CareGap NG Data Validation Report
 
-Status: **PASS** (15/15 checks passed)
+Status: **PASS** (16/16 checks passed)
 
 ## Reconciliation & Integrity Checks
 
@@ -10,6 +10,7 @@ Status: **PASS** (15/15 checks passed)
 | states_match_population | PASS | dim_population has 37 matching codes |
 | states_match_state_health | PASS | fact_state_health has 37 matching codes |
 | states_match_facilities | PASS | dim_facility covers 37/37 canonical states |
+| lga_ids_unique | PASS | 774 LGA rows, 774 unique state-scoped LGA IDs |
 | no_duplicate_facility_ids | PASS | 19618 rows, 19618 unique IDs |
 | facility_snapshot_1to1 | PASS | 19618 snapshot rows match dim_facility |
 | who_located_reconciles | PASS | dim_facility=19618 matches WHO RDHUB with_coordinates=19618 (published total=20732, unlocated omitted by API=1114) |
@@ -32,7 +33,7 @@ Status: **PASS** (15/15 checks passed)
 - Missing operating status: **19,618** (100.00% — field not published in WHO RDHUB Nigeria export)
 - Missing facility type: **137** (0.70%)
 - Missing facility level: **1** (0.005%)
-- LGAs represented in facility list: **774**
+- LGAs represented in facility list: **774** (unique state-scoped LGA IDs)
 
 ## Published Data Gaps
 
