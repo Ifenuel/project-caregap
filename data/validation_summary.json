@@ -1,7 +1,7 @@
 {
   "all_passed": true,
-  "checks_passed": 26,
-  "checks_total": 26,
+  "checks_passed": 33,
+  "checks_total": 33,
   "checks": [
     {
       "name": "dim_state_37_rows",
@@ -41,22 +41,57 @@
     {
       "name": "no_duplicate_facility_ids",
       "passed": true,
-      "details": "19618 rows, 19618 unique IDs"
+      "details": "57015 rows, 57015 unique IDs"
     },
     {
       "name": "facility_snapshot_1to1",
       "passed": true,
-      "details": "19618 snapshot rows match dim_facility"
+      "details": "57015 snapshot rows match dim_facility"
     },
     {
-      "name": "who_located_reconciles",
+      "name": "fmoh_nhfr_is_base_source",
       "passed": true,
-      "details": "dim_facility=19618 matches WHO RDHUB with_coordinates=19618 (published total=20732, unlocated omitted by API=1114)"
+      "details": "FMOH NHFR base rows=48,619; GRID3 explicit rows=1; WHO Africa RDHUB supplemental (unmatched) rows=8,395; total=57,015"
+    },
+    {
+      "name": "who_rdhub_supplement_reconciles",
+      "passed": true,
+      "details": "WHO RDHUB located=19,618: matched into FMOH base=11,223 + supplemental=8,395 = 19,618"
+    },
+    {
+      "name": "facility_four_shards_match_dim_facility",
+      "passed": true,
+      "details": "4 data shards hold 57,015 rows (geolocated=46,683, ungeolocated flagged=10,332); web shards hold 57,015 rows; shard bytes=[3773108, 3698347, 3577397, 3128713, 3773108, 3698347, 3577397, 3128713]; New Adeoyo State Hospital=True, Adeoyo Teaching Hospital=True"
+    },
+    {
+      "name": "adeoyo_hospitals_present",
+      "passed": true,
+      "details": "New Adeoyo State Hospital (GRID3_SN_96DFE3524B, Ibadan South West), Adeoyo Teaching Hospital (NHFR_SN_71DFBA305A, Ibadan North) and Ring Road State Hospital (NHFR_SN_F99038A1F2) each present once"
+    },
+    {
+      "name": "agg_state_matches_dim_facility",
+      "passed": true,
+      "details": "agg_state_facilities total=57,015, geolocated=46,683, ungeolocated=10,332; dim_facility total=57,015, valid=46,683, missing=10,332"
     },
     {
       "name": "all_located_coords_in_nigeria",
       "passed": true,
-      "details": "valid=19618, invalid_zero=0, invalid_outside_nigeria=0, missing_in_geojson=0"
+      "details": "valid=46,683, missing_flagged=10,332, invalid_bounds=0, invalid_zero=0"
+    },
+    {
+      "name": "fmoh_nhfr_37_states_coverage",
+      "passed": true,
+      "details": "FMOH NHFR covers 37/37 canonical states (48,619 matched+new NHFR-linked rows, 48,619 net new rows)"
+    },
+    {
+      "name": "fmoh_nhfr_coordinate_flags_consistent",
+      "passed": true,
+      "details": "0 flag/blank-coord mismatches across 57,015 rows (10,332 facilities explicitly flagged has_coordinates=false, coordinate_flag=missing, blank lat/lon)"
+    },
+    {
+      "name": "fmoh_nhfr_ownership_enrichment",
+      "passed": true,
+      "details": "Public+Private tagged=48,044 (Private=15,910, Public=32,134)"
     },
     {
       "name": "nbs_2023_population_total",
@@ -131,7 +166,7 @@
     {
       "name": "data_dictionary_populated",
       "passed": true,
-      "details": "data_dictionary.csv documents 36 extended columns with year, URL, and page/table"
+      "details": "data_dictionary.csv documents 39 extended columns with year, URL, and page/table"
     }
   ],
   "counts": {
@@ -140,25 +175,32 @@
     "who_published_total_facilities": 20732,
     "who_published_located_facilities": 19618,
     "who_published_unlocated_facilities": 1114,
-    "facilities_in_table": 19618,
-    "valid_coordinates": 19618,
+    "facilities_in_table": 57015,
+    "who_records_preserved": 8395,
+    "fmoh_nhfr_base_records": 48619,
+    "grid3_explicit_records": 1,
+    "who_supplemental_records": 8395,
+    "who_records_matched_to_fmoh_base": 11223,
+    "fmoh_nhfr_new_records": 48619,
+    "fmoh_nhfr_missing_coordinates": 10332,
+    "valid_coordinates": 46683,
     "invalid_coordinates": 0,
-    "missing_facility_type": 137,
-    "missing_facility_level": 1,
-    "missing_ownership": 19282,
-    "missing_operating_status": 19618,
+    "missing_facility_type": 1527,
+    "missing_facility_level": 9505,
+    "missing_ownership": 8880,
+    "missing_operating_status": 32264,
     "ownership_breakdown": {
-      "Unknown": 19282,
-      "NGO / CBO": 124,
-      "Public": 159,
-      "Faith-based": 15,
-      "Private": 38
+      "Public": 32134,
+      "Private": 15910,
+      "Unknown": 8880,
+      "NGO / CBO": 77,
+      "Faith-based": 14
     },
     "level_breakdown": {
-      "Primary": 18593,
-      "Secondary": 907,
-      "Tertiary": 117,
-      "Missing": 1
+      "Primary": 41954,
+      "Secondary": 5284,
+      "Tertiary": 272,
+      "Missing": 9505
     },
     "population_2023_total": 221250127,
     "approved_health_budget_2026_total_naira": 3129410470814.67,
@@ -184,6 +226,6 @@
     "jar_2026_nurses_states_reporting": 30,
     "jar_2026_nurses_total": 39480,
     "mini_dhs_2025_26_oop_states_covered": 37,
-    "manifest_sources": 18
+    "manifest_sources": 19
   }
 }
