@@ -266,7 +266,6 @@ def main() -> None:
         DATA_DIR / "dim_lga.csv",
         DATA_DIR / "dim_population.csv",
         DATA_DIR / "fact_state_health.csv",
-        DATA_DIR / "dim_facility.csv",
         DATA_DIR / "fact_facility_snapshot.csv",
         RAW_DIR / "manifest.csv",
         DATA_DIR / "validation_summary.json",
@@ -275,6 +274,21 @@ def main() -> None:
         dst = WEB_DATA / src.name
         shutil.copy2(src, dst)
         print(f"Synced {src.name} -> {dst} ({dst.stat().st_size / 1024:.1f} KB)")
+
+    # Web-facing facility CSV keeps only the columns Facility Search uses.
+    web_facility_cols = [
+        "facility_id", "facility_name", "state_code", "state", "lga",
+        "facility_type", "facility_level", "ownership_group",
+        "latitude", "longitude", "coordinate_flag",
+    ]
+    with (DATA_DIR / "dim_facility.csv").open(encoding="utf-8", newline="") as f_in, \
+         (WEB_DATA / "dim_facility.csv").open("w", encoding="utf-8", newline="") as f_out:
+        reader = csv.DictReader(f_in)
+        writer = csv.DictWriter(f_out, fieldnames=web_facility_cols, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(reader)
+    web_fac = WEB_DATA / "dim_facility.csv"
+    print(f"Wrote web {web_fac.name} ({web_fac.stat().st_size / 1024:.1f} KB, 19,618 rows)")
 
 
 
