@@ -9,15 +9,15 @@ interface Props {
 const MEASURES = [
   {
     name: "Located facilities per 100,000 people (2026 / 2023 Pop.)",
-    def: "(Located facilities in WHO Africa RDHUB, Dec 2026 ÷ NBS 2023 projected state population) × 100,000.",
+    def: "(Facilities in the FMOH NHFR base registry via GRID3 v4.0 Oct 2026, plus supplemental unmatched WHO Africa RDHUB Dec 2026 records, ÷ NBS 2023 projected state population) × 100,000.",
   },
   {
     name: "Public primary facilities vs. All primary facilities",
-    def: "Because 98.29% (19,282) of located WHO RDHUB Nigeria records carry Unknown ownership, CareGap NG reports both All Primary Facilities and explicitly tagged Public Primary Facilities separately without assuming Unknown equals Public.",
+    def: "The FMOH NHFR base registry (via GRID3 v4.0) supplies ownership for its 48,619 facilities, and 8,395 unmatched WHO Africa RDHUB records are kept as supplemental rows, giving Public/Private ownership coverage of 84.3% (32,134 Public, 15,910 Private). CareGap NG still reports All Primary and explicitly tagged Public Primary separately without assuming Unknown equals Public.",
   },
   {
     name: "Coordinate coverage & bounds check",
-    def: "Valid Nigeria-bounded coordinates (4.15°N–13.95°N, 2.65°E–14.70°E) account for 19,618 / 19,618 (100%) of rows in dim_facility.csv and 19,618 / 20,732 (94.63%) against WHO's published Nigeria headline. The 1,114 unlocated records are omitted by WHO's public GeoJSON API and reported transparently without fabricating rows.",
+    def: "46,683 of 57,015 facilities carry valid Nigeria-bounded coordinates (81.88%), including 159 FMOH NHFR records whose missing coordinates were filled from a matched WHO Africa RDHUB record. The 10,332 facilities without valid coordinates are explicitly flagged (has_coordinates=false, coordinate_flag=missing, blank lat/lon) and never fabricated or set to 0,0.",
   },
   {
     name: "Approved 2026 state health budgets (35 states)",
@@ -92,9 +92,13 @@ export function NotesAndSources({ summary }: Props) {
             integrated for all 36 states + FCT.
           </li>
           <li>
-            <strong className="text-[var(--cg-text)]">WHO RDHUB Unlocated Facilities &amp; Ownership:</strong> 1,114 of
-            20,732 published Nigeria facilities lack coordinates and are omitted by WHO&apos;s GeoJSON endpoint; 98.29%
-            of located records carry Unknown ownership and 100% lack operating status.
+            <strong className="text-[var(--cg-text)]">FMOH NHFR Merge &amp; Unlocated Facilities:</strong> Direct{" "}
+            <span className="font-mono-data">hfr.health.gov.ng</span> was misrouted/404 on Dec 24, 2026; official FMOH
+            NHFR 2026 &amp; 2024 records were retrieved via GRID3 NGA Health Facilities v4.0 (HDX, Oct 22, 2026),
+            used as the base registry (48,619 unique FMOH NHFR facilities after internal deduplication). New Adeoyo State
+            Hospital (GRID3 v2 source record) is included alongside Adeoyo Teaching Hospital. 11,223 base records matched
+            a WHO Africa RDHUB record, and the 8,395 unmatched WHO records were appended as supplemental rows (57,015
+            total), with 10,332 facilities lacking coordinates explicitly flagged and left blank.
           </li>
         </ul>
       </section>

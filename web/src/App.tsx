@@ -220,7 +220,7 @@ export function App() {
           </div>
 
           <div className="mt-2 font-mono-data text-[11px] text-[var(--cg-text-muted)]">
-            Published data: WHO RDHUB 2026 · BudgIT &amp; Osun BIR 2026 · JAR Q3 2026 · NBS Pop. &amp; NHFS 2023
+            Published data: FMOH NHFR 2026 (base) · WHO RDHUB 2026 (supplemental) · BudgIT &amp; Osun BIR 2026 · JAR Q3 2026 · NBS Pop. &amp; NHFS 2023
           </div>
 
           {/* Mobile: wraps cleanly into 2 visible rows (3 + 2), never overflows sideways. Every tap target >= 44px */}
@@ -341,7 +341,7 @@ export function App() {
       <footer className="bg-[var(--cg-surface)] border-t border-[var(--cg-border)] mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-[var(--cg-text-muted)]">
           <span>
-            CareGap NG · Official public sources only (WHO Africa RDHUB 2026, NBS Pop. &amp; NHFS 2023, BudgIT &amp;
+            CareGap NG · Official public sources only (FMOH NHFR via GRID3 v4.0 2026, WHO Africa RDHUB 2026, NBS Pop. &amp; NHFS 2023, BudgIT &amp;
             Osun BIR 2026, JAR Q3 2026).
           </span>
           <span>Facility presence is not quality or readiness. Missing official values stay blank.</span>

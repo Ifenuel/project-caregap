@@ -235,7 +235,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
         <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-              Located Facilities
+              Facilities (FMOH NHFR base)
             </span>
             <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
               2026
@@ -246,7 +246,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
           </p>
           <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
             {selectedZone === "ALL"
-              ? `94.63% of 20,732 WHO published total (1,114 unlocated omitted by API)`
+              ? `${summary.headlines.who_located_pct}% geolocated (${fmtInt(summary.headlines.who_unlocated_facilities)} FMOH NHFR flagged w/o coords)`
               : `${fmtInt(kpis.prim)} Primary facilities in ${selectedZone}`}
           </p>
         </div>
@@ -444,7 +444,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
               </p>
             </div>
             <span className="font-mono-data text-[11px] text-[var(--cg-text-muted)]">
-              WHO 2026 × JAR Q3 2026
+              FMOH NHFR 2026 × JAR Q3 2026
             </span>
           </div>
           <div className="h-[300px] w-full">
@@ -551,7 +551,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("state")}
-                    className="min-h-[36px] text-left hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] text-left hover:text-[var(--cg-text)]"
                   >
                     State{sortIndicator("state")}
                   </button>
@@ -560,7 +560,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("population_2023")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     Pop. (2023){sortIndicator("population_2023")}
                   </button>
@@ -569,7 +569,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("facilities_total")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     Facilities (2026){sortIndicator("facilities_total")}
                   </button>
@@ -578,7 +578,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("facilities_per_100k")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     Fac. / 100k (2026){sortIndicator("facilities_per_100k")}
                   </button>
@@ -587,7 +587,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("insurance_coverage_pct_q3_2026")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     Insurance % (Q3 2026){sortIndicator("insurance_coverage_pct_q3_2026")}
                   </button>
@@ -596,7 +596,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("nhfs_2023_essential_drugs_pct")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     Drugs Ready % (2023){sortIndicator("nhfs_2023_essential_drugs_pct")}
                   </button>
@@ -605,7 +605,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("budget_2026_per_person_naira")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     Budget / Person (2026){sortIndicator("budget_2026_per_person_naira")}
                   </button>
@@ -614,7 +614,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                   <button
                     type="button"
                     onClick={() => toggleSort("spending_h1_2026_per_person_naira")}
-                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                    className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
                     H1 Spend / Person (2026){sortIndicator("spending_h1_2026_per_person_naira")}
                   </button>
@@ -631,7 +631,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                     <button
                       type="button"
                       onClick={() => onSelectState(s.state_code)}
-                      className="text-left font-semibold text-[var(--cg-accent)] hover:underline"
+                      className="inline-flex items-center min-h-[44px] text-left font-semibold text-[var(--cg-accent)] hover:underline"
                     >
                       {s.state}
                     </button>

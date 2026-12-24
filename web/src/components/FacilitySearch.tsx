@@ -72,7 +72,7 @@ export function FacilitySearch({
     return (
       <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-10 text-center">
         <p className="text-sm font-semibold text-[var(--cg-text)]">
-          Loading dim_facility.csv (19,618 WHO RDHUB records)...
+          Loading dim_facility.csv (FMOH NHFR base registry + supplemental WHO RDHUB records)...
         </p>
         <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
           Parsing the official facility CSV directly in your browser.
@@ -105,10 +105,12 @@ export function FacilitySearch({
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
           <div>
             <h2 className="text-base font-semibold text-[var(--cg-text)]">
-              National Health Facility Directory (WHO RDHUB 2026)
+              National Health Facility Directory (FMOH NHFR base + WHO RDHUB 2026)
             </h2>
             <p className="text-xs text-[var(--cg-text-muted)]">
-              Search and filter all 19,618 located facilities parsed client-side from{" "}
+              Search and filter all {fmtInt(facilities.length)} facilities from the FMOH NHFR base registry plus supplemental WHO Africa RDHUB records ({" "}
+              {fmtInt(facilities.filter((f) => f.coordinate_flag === "valid").length)} geolocated,{" "}
+              {fmtInt(facilities.filter((f) => f.coordinate_flag !== "valid").length)} flagged without coordinates) parsed client-side from{" "}
               <span className="font-mono-data">dim_facility.csv</span>. Filters and page number stay in the URL.
             </p>
           </div>
