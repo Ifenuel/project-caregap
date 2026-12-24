@@ -269,14 +269,10 @@ def main() -> None:
     (OUT_DIR / "summary.json").write_text(json.dumps(summary_out, separators=(",", ":")), encoding="utf-8")
     (OUT_DIR / "states.json").write_text(json.dumps(states_out, separators=(",", ":")), encoding="utf-8")
     (OUT_DIR / "lgas.json").write_text(json.dumps(lgas_out, separators=(",", ":")), encoding="utf-8")
+    cols_json = json.dumps(["id", "name", "state_code", "state", "lga", "type", "level", "ownership_group", "lat", "lon", "coord_flag"], separators=(",", ":"))
+    rows_lines = ",\n".join(json.dumps(r, separators=(",", ":")) for r in fac_tuples)
     (OUT_DIR / "facilities.json").write_text(
-        json.dumps(
-            {
-                "columns": ["id", "name", "state_code", "state", "lga", "type", "level", "ownership_group", "lat", "lon", "coord_flag"],
-                "rows": fac_tuples,
-            },
-            separators=(",", ":"),
-        ),
+        f'{{"columns":{cols_json},"rows":[\n{rows_lines}\n]}}',
         encoding="utf-8",
     )
     print("Wrote web JSON bundles to", OUT_DIR)
