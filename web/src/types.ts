@@ -1,12 +1,5 @@
 export type TabId = "overview" | "state" | "map" | "search" | "notes";
-
-export type StateMetricKey =
-  | "facilities_per_100k"
-  | "people_per_primary"
-  | "insurance_coverage_pct_q3_2026"
-  | "budget_2026_per_person_naira"
-  | "spending_h1_2026_per_person_naira"
-  | "primary_per_100k";
+export type ThemeMode = "light" | "dark";
 
 export interface ManifestEntry {
   source_name: string;
@@ -47,11 +40,12 @@ export interface SummaryData {
     uninsured_q3_2026_vs_2023_pop: number;
     approved_budget_2026_total_naira: number;
     approved_budget_2026_states_reporting: number;
-    approved_budget_2026_per_person_34_states: number;
+    approved_budget_2026_per_person_reporting: number;
     spending_h1_2026_total_naira: number;
     spending_h1_2026_states_reporting: number;
-    spending_h1_2026_per_person_34_states: number;
+    spending_h1_2026_per_person_reporting: number;
     h1_2026_execution_pct_34_states: number;
+    nhfs_2023_essential_drugs_national_pct: number;
   };
   validation: {
     all_passed: boolean;
@@ -90,6 +84,7 @@ export interface StateRecord {
   approved_budget_2026_naira: number | null;
   budget_2026_per_person_naira: number | null;
   budget_2026_year: string | null;
+  budget_2026_source: string | null;
   budget_2026_source_page: string | null;
   spending_h1_2026_naira: number | null;
   spending_h1_2026_per_person_naira: number | null;
@@ -105,6 +100,11 @@ export interface StateRecord {
   insurance_2026_year: string | null;
   insurance_2026_source_page: string | null;
   insurance_enrolled_q3_2025: number | null;
+  nhfs_2023_essential_drugs_pct: number | null;
+  nhfs_2023_basic_equipment_pct: number | null;
+  nhfs_2023_anc_services_pct: number | null;
+  readiness_2023_year: string | null;
+  readiness_2023_source: string | null;
 }
 
 export interface LgaRecord {
@@ -123,25 +123,18 @@ export interface LgaRecord {
   ngo_tagged: number;
   unknown_ownership: number;
   missing_type: number;
-  lat: number | null;
-  lon: number | null;
 }
 
-export type FacilityTuple = [
-  string, // 0: id
-  string, // 1: name
-  string, // 2: state_code
-  string, // 3: state
-  string, // 4: lga
-  string | null, // 5: type
-  string | null, // 6: level
-  string, // 7: ownership_group
-  number | null, // 8: lat
-  number | null, // 9: lon
-  string, // 10: coord_flag
-];
-
-export interface FacilitiesBundle {
-  columns: string[];
-  rows: FacilityTuple[];
+export interface FacilityRow {
+  facility_id: string;
+  facility_name: string;
+  state_code: string;
+  state: string;
+  lga: string;
+  facility_type: string | null;
+  facility_level: string | null;
+  ownership_group: string;
+  latitude: number | null;
+  longitude: number | null;
+  coordinate_flag: string;
 }

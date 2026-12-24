@@ -1,342 +1,658 @@
 import { useMemo, useState } from "react";
-import type { StateRecord, SummaryData } from "../types";
-import { fmtDec, fmtInt, fmtNairaCompact, fmtNairaPerPerson, fmtPct, fmtPopCompact } from "../utils/format";
-import { DashboardCharts } from "./DashboardCharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ZAxis,
+} from "recharts";
+import type { StateRecord, SummaryData, ThemeMode } from "../types";
+import {
+  fmtDec,
+  fmtInt,
+  fmtNairaCompact,
+  fmtNairaPerPerson,
+  fmtPct,
+  fmtPopCompact,
+} from "../utils/format";
 
 interface Props {
   summary: SummaryData;
   states: StateRecord[];
+  theme: ThemeMode;
   onSelectState: (stateCode: string) => void;
 }
 
 type SortKey =
   | "state"
+  | "population_2023"
+  | "facilities_total"
   | "facilities_per_100k"
-  | "people_per_primary"
   | "insurance_coverage_pct_q3_2026"
+  | "nhfs_2023_essential_drugs_pct"
   | "budget_2026_per_person_naira"
   | "spending_h1_2026_per_person_naira";
 
-const ZONES = ["All zones", "North Central", "North East", "North West", "South East", "South South", "South West"];
+const ZONES = [
+  "ALL",
+  "North Central",
+  "North East",
+  "North West",
+  "South East",
+  "South South",
+  "South West",
+];
 
-export function NationalOverview({ summary, states, onSelectState }: Props) {
-  const [sortKey, setSortKey] = useState<SortKey>("facilities_per_100k");
-  const [sortAsc, setSortAsc] = useState<boolean>(true);
-  const [zoneFilter, setZoneFilter] = useState<string>("All zones");
+export function NationalOverview({ summary, states, theme, onSelectState }: Props) {
+  const [selectedZone, setSelectedZone] = useState<string>("ALL");
+  const [sortKey, setSortKey] = useState<SortKey>("insurance_coverage_pct_q3_2026");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
-  const h = summary.headlines;
+  const isDark = theme === "dark";
+  const gridColor = isDark ? "#393939" : "#E0E0E0";
+  const axisColor = isDark ? "#C6C6C6" : "#525252";
+  const accentPrimary = isDark ? "#08BDBA" : "#007D79";
+  const accentSecondary = isDark ? "#8D8D8D" : "#525252";
+  const tooltipStyle = {
+    backgroundColor: isDark ? "#262626" : "#FFFFFF",
+    border: `1px solid ${isDark ? "#525252" : "#C6C6C6"}`,
+    borderRadius: "2px",
+    color: isDark ? "#F4F4F4" : "#000000",
+    fontSize: "12px",
+    fontFamily: '"IBM Plex Sans", sans-serif',
+  };
 
+  const filteredStates = useMemo(
+    () => (selectedZone === "ALL" ? states : states.filter((s) => s.zone === selectedZone)),
+    [states, selectedZone]
+  );
+
+  // Live recalculated KPIs for selected zone or All Nigeria
+  const kpis = useMemo(() => {
+    const pop = filteredStates.reduce((s, r) => s + r.population_2023, 0);
+    const fac = filteredStates.reduce((s, r) => s + r.facilities_total, 0);
+    const prim = filteredStates.reduce((s, r) => s + r.facilities_primary, 0);
+    const ins26 = filteredStates.reduce((s, r) => s + (r.insurance_enrolled_q3_2026 ?? 0), 0);
+    const bStates = filteredStates.filter((r) => r.approved_budget_2026_naira !== null);
+    const bTotal = bStates.reduce((s, r) => s + (r.approved_budget_2026_naira ?? 0), 0);
+    const bPop = bStates.reduce((s, r) => s + r.population_2023, 0);
+
+    const sStates = filteredStates.filter((r) => r.spending_h1_2026_naira !== null);
+    const sTotal = sStates.reduce((s, r) => s + (r.spending_h1_2026_naira ?? 0), 0);
+    const sPop = sStates.reduce((s, r) => s + r.population_2023, 0);
+    const bForS = sStates.reduce((s, r) => s + (r.approved_budget_2026_naira ?? 0), 0);
+
+    const drugsVals = filteredStates
+      .map((r) => r.nhfs_2023_essential_drugs_pct)
+      .filter((v): v is number => v !== null);
+    const avgDrugs =
+      selectedZone === "ALL"
+        ? summary.headlines.nhfs_2023_essential_drugs_national_pct
+        : drugsVals.length > 0
+        ? drugsVals.reduce((a, b) => a + b, 0) / drugsVals.length
+        : null;
+
+    return {
+      stateCount: filteredStates.length,
+      pop,
+      fac,
+      prim,
+      facPer100k: pop > 0 ? (fac / pop) * 100_000 : null,
+      peoplePerPrimary: prim > 0 ? pop / prim : null,
+      ins26,
+      insPct: pop > 0 ? (ins26 / pop) * 100 : null,
+      uninsured: Math.max(0, pop - ins26),
+      bStatesCount: bStates.length,
+      bTotal,
+      bPerPerson: bPop > 0 ? bTotal / bPop : null,
+      sStatesCount: sStates.length,
+      sTotal,
+      sPerPerson: sPop > 0 ? sTotal / sPop : null,
+      execPct: bForS > 0 ? (sTotal / bForS) * 100 : null,
+      avgDrugs,
+    };
+  }, [filteredStates, selectedZone, summary.headlines.nhfs_2023_essential_drugs_national_pct]);
+
+  // Chart 1: Approved 2026 Health Budget vs H1 2026 Spending per person (top 12 in current filter)
+  const budgetChartData = useMemo(() => {
+    return [...filteredStates]
+      .filter((s) => s.budget_2026_per_person_naira !== null)
+      .sort((a, b) => (b.budget_2026_per_person_naira ?? 0) - (a.budget_2026_per_person_naira ?? 0))
+      .slice(0, 12)
+      .map((s) => ({
+        state_code: s.state_code,
+        state: s.state,
+        budgetPerPerson: Math.round(s.budget_2026_per_person_naira ?? 0),
+        spendingPerPerson:
+          s.spending_h1_2026_per_person_naira !== null
+            ? Math.round(s.spending_h1_2026_per_person_naira)
+            : null,
+      }));
+  }, [filteredStates]);
+
+  // Chart 2: Insurance Coverage % (Q3 2026) vs Facilities per 100k (2026)
+  const scatterData = useMemo(() => {
+    return filteredStates
+      .filter(
+        (s) => s.facilities_per_100k !== null && s.insurance_coverage_pct_q3_2026 !== null
+      )
+      .map((s) => ({
+        state_code: s.state_code,
+        state: s.state,
+        zone: s.zone,
+        facilitiesPer100k: s.facilities_per_100k ?? 0,
+        insurancePct: s.insurance_coverage_pct_q3_2026 ?? 0,
+        pop: s.population_2023,
+        drugsPct: s.nhfs_2023_essential_drugs_pct,
+      }));
+  }, [filteredStates]);
+
+  // Sorted table rows (blanks always sort last)
   const sortedStates = useMemo(() => {
-    const filtered = zoneFilter === "All zones" ? states : states.filter((s) => s.zone === zoneFilter);
-    return [...filtered].sort((a, b) => {
+    const arr = [...filteredStates];
+    arr.sort((a, b) => {
       if (sortKey === "state") {
-        return sortAsc ? a.state.localeCompare(b.state) : b.state.localeCompare(a.state);
+        return sortDir === "asc"
+          ? a.state.localeCompare(b.state)
+          : b.state.localeCompare(a.state);
       }
-      const av = a[sortKey];
-      const bv = b[sortKey];
-      if (av === null && bv === null) return a.state.localeCompare(b.state);
-      if (av === null) return 1;
-      if (bv === null) return -1;
-      return sortAsc ? av - bv : bv - av;
+      const va = a[sortKey];
+      const vb = b[sortKey];
+      if (va === null && vb === null) return a.state.localeCompare(b.state);
+      if (va === null) return 1;
+      if (vb === null) return -1;
+      return sortDir === "asc" ? va - vb : vb - va;
     });
-  }, [states, sortKey, sortAsc, zoneFilter]);
+    return arr;
+  }, [filteredStates, sortKey, sortDir]);
 
-  function handleSort(key: SortKey) {
+  function toggleSort(key: SortKey) {
     if (sortKey === key) {
-      setSortAsc(!sortAsc);
+      setSortDir((d) => (d === "desc" ? "asc" : "desc"));
     } else {
       setSortKey(key);
-      setSortAsc(key === "state" || key === "facilities_per_100k");
+      setSortDir(key === "state" ? "asc" : "desc");
     }
   }
 
-  function sortMark(key: SortKey) {
+  function sortIndicator(key: SortKey) {
     if (sortKey !== key) return "";
-    return sortAsc ? " ↑" : " ↓";
+    return sortDir === "desc" ? " ↓" : " ↑";
   }
 
   return (
-    <div className="space-y-8">
-      {/* Headline KPI strip */}
-      <section aria-label="National headline indicators">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="bg-white border border-stone-200 rounded-lg p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-600">
-              Located Health Facilities (WHO 2026)
-            </p>
-            <p className="mt-2 text-3xl font-serif-editorial font-bold tabular-nums text-black">
-              {fmtInt(h.who_located_facilities)}
-            </p>
-            <p className="mt-1 text-xs text-stone-600">
-              Out of {fmtInt(h.who_total_facilities)} published ({fmtPct(h.who_located_pct)} with coordinates;{" "}
-              {fmtInt(h.who_unlocated_facilities)} unlocated omitted by API).
-            </p>
-          </div>
-
-          <div className="bg-white border border-stone-200 rounded-lg p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-600">
-              Facility Density (2026 / 2023 Pop)
-            </p>
-            <p className="mt-2 text-3xl font-serif-editorial font-bold tabular-nums text-black">
-              {fmtDec(h.facilities_per_100k_located, 2)}{" "}
-              <span className="text-base font-sans font-normal text-stone-600">per 100k</span>
-            </p>
-            <p className="mt-1 text-xs text-stone-600">
-              {fmtInt(h.people_per_located_facility)} people per located facility against{" "}
-              {fmtPopCompact(h.population_2023)} NBS 2023 projection.
-            </p>
-          </div>
-
-          <div className="bg-white border border-stone-200 rounded-lg p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-600">
-              Health Insurance Coverage (Q3 2026)
-            </p>
-            <p className="mt-2 text-3xl font-serif-editorial font-bold tabular-nums text-[#0F766E]">
-              {fmtPct(h.insurance_coverage_pct_q3_2026, 2)}
-            </p>
-            <p className="mt-1 text-xs text-stone-600">
-              {fmtInt(h.insurance_enrolled_q3_2026)} enrolled (up from {fmtPopCompact(h.insurance_enrolled_q3_2025)} in
-              Q3 2025); {fmtPopCompact(h.uninsured_q3_2026_vs_2023_pop)} uninsured vs 2023 pop.
-            </p>
-          </div>
-
-          <div className="bg-white border border-stone-200 rounded-lg p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-600">
-              Approved State Health Budgets (2026)
-            </p>
-            <p className="mt-2 text-3xl font-serif-editorial font-bold tabular-nums text-black">
-              {fmtNairaCompact(h.approved_budget_2026_total_naira)}
-            </p>
-            <p className="mt-1 text-xs text-stone-600">
-              {fmtNairaPerPerson(h.approved_budget_2026_per_person_34_states)} per person across{" "}
-              {h.approved_budget_2026_states_reporting} reporting states (Rivers, Osun, FCT blank).
-            </p>
-          </div>
-
-          <div className="bg-white border border-stone-200 rounded-lg p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-600">
-              Actual Health Spending (H1 2026)
-            </p>
-            <p className="mt-2 text-3xl font-serif-editorial font-bold tabular-nums text-black">
-              {fmtNairaCompact(h.spending_h1_2026_total_naira)}
-            </p>
-            <p className="mt-1 text-xs text-stone-600">
-              {fmtNairaPerPerson(h.spending_h1_2026_per_person_34_states)} per person ({fmtPct(h.h1_2026_execution_pct_34_states, 2)}{" "}
-              of 2026 annual budget spent by June 2026).
-            </p>
-          </div>
-
-          <div className="bg-white border border-stone-200 rounded-lg p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-stone-600">
-              Facility Metadata Gap (WHO 2026)
-            </p>
-            <p className="mt-2 text-3xl font-serif-editorial font-bold tabular-nums text-black">
-              {fmtPct(h.unknown_ownership_pct, 2)}
-            </p>
-            <p className="mt-1 text-xs text-stone-600">
-              {fmtInt(h.unknown_ownership_count)} of {fmtInt(h.who_located_facilities)} records have Unknown ownership;
-              100% lack operating status.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Main editorial findings */}
-      <section className="bg-white border border-stone-200 rounded-lg p-6">
-        <h2 className="text-xl font-serif-editorial font-bold text-black">
-          Key Findings Across Access, Financing, Insurance and Data Quality
-        </h2>
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-5 text-sm leading-relaxed text-stone-800">
-          <div className="border-l-2 border-[#0F766E] pl-4">
-            <h3 className="font-semibold text-black">1. Primary facility pressure is sharpest in populous urban states</h3>
-            <p className="mt-1">
-              Lagos has 62,040 people per listed primary facility (221 primary facilities for 13.71M projected
-              residents), followed by Rivers (24,811), Abia (21,484), FCT (19,697), and Anambra (18,535). By contrast,
-              Nasarawa (5,617), Taraba (6,078), and Adamawa (6,458) have the highest listed primary density — though
-              density reflects neither travel time nor private-clinic under-reporting in WHO&apos;s master list.
-            </p>
-          </div>
-
-          <div className="border-l-2 border-[#0F766E] pl-4">
-            <h3 className="font-semibold text-black">2. Financial protection lags far behind physical presence</h3>
-            <p className="mt-1">
-              Even after enrolment rose from 21.10M (Q3 2025) to 24.10M (Q3 2026), 89.11% of Nigeria&apos;s 2023
-              projected population remains uninsured. Delta (54.67%), Ekiti (31.81%), FCT (30.30%), and Lagos (24.79%)
-              account for 36% of all enrollees, while Bauchi (4.03%), Akwa Ibom (4.15%), Zamfara (4.57%), and Benue
-              (4.79%) remain below 5%.
-            </p>
-          </div>
-
-          <div className="border-l-2 border-[#0F766E] pl-4">
-            <h3 className="font-semibold text-black">3. Approved 2026 budgets rarely translate into mid-year spending</h3>
-            <p className="mt-1">
-              Across 34 reporting states, 2026 approved health budgets average ₦14,906 per person (led by Abia at
-              ₦36,012 and Ogun at ₦32,712), yet H1 2026 actual spending averaged just ₦3,017 per person (20.24% of the
-              annual allocation). Akwa Ibom spent ₦77 per person in H1 2026 and Cross River ₦323, while Rivers and Osun
-              published no H1 2026 execution reports as of August 2026.
-            </p>
-          </div>
-
-          <div className="border-l-2 border-[#0F766E] pl-4">
-            <h3 className="font-semibold text-black">4. Registry metadata gaps constrain planning</h3>
-            <p className="mt-1">
-              In WHO Africa RDHUB&apos;s December 2026 Nigeria list, 19,282 of 19,618 located records (98.29%) carry
-              Unknown ownership — leaving only 42 explicitly tagged public primary facilities nationwide — and zero
-              records carry operating status. Facility presence cannot be treated as service readiness.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Interactive charts */}
-      <DashboardCharts states={states} onSelectState={onSelectState} />
-
-      {/* State Ranking Table */}
-      <section className="bg-white border border-stone-200 rounded-lg overflow-hidden">
-        <div className="p-5 border-b border-stone-200 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="space-y-6">
+      {/* Live Zone Filter Bar */}
+      <section className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-xl font-serif-editorial font-bold text-black">
-              State Ranking Table (36 States + FCT)
-            </h2>
-            <p className="mt-1 text-xs text-stone-600">
-              Click any column header to sort, or click a state name to open its full profile. Missing official values
-              are shown as — and never treated as zero.
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              Geopolitical Zone Filter · Live Recalculation
+            </p>
+            <p className="text-xs text-[var(--cg-text-muted)] mt-0.5">
+              Showing{" "}
+              <span className="font-mono-data font-semibold text-[var(--cg-text)]">
+                {kpis.stateCount}
+              </span>{" "}
+              {kpis.stateCount === 37 ? "states & FCT (All Nigeria)" : `states in ${selectedZone}`} ·
+              2023 Population Baseline:{" "}
+              <span className="font-mono-data font-semibold text-[var(--cg-text)]">
+                {fmtInt(kpis.pop)}
+              </span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="zone-filter" className="text-xs font-medium text-stone-700">
-              Zone
-            </label>
-            <select
-              id="zone-filter"
-              value={zoneFilter}
-              onChange={(e) => setZoneFilter(e.target.value)}
-              className="min-h-[44px] rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-black focus:border-[#0F766E] focus:outline-none"
-            >
-              {ZONES.map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by geopolitical zone">
+            {ZONES.map((z) => {
+              const active = selectedZone === z;
+              return (
+                <button
+                  key={z}
+                  type="button"
+                  onClick={() => setSelectedZone(z)}
+                  className={`min-h-[44px] px-3 py-1.5 text-xs font-medium rounded-[2px] border transition-colors ${
+                    active
+                      ? "bg-[var(--cg-accent)] text-white dark:text-[#161616] border-[var(--cg-accent)] font-semibold"
+                      : "bg-[var(--cg-surface)] text-[var(--cg-text)] border-[var(--cg-border-strong)] hover:border-[var(--cg-accent)]"
+                  }`}
+                >
+                  {z === "ALL" ? "All Nigeria (37)" : z}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 6 Live Headline KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              Located Facilities
+            </span>
+            <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
+              2026
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-text)]">
+            {fmtInt(kpis.fac)}
+          </p>
+          <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+            {selectedZone === "ALL"
+              ? `94.63% of 20,732 WHO published total (1,114 unlocated omitted by API)`
+              : `${fmtInt(kpis.prim)} Primary facilities in ${selectedZone}`}
+          </p>
+        </div>
+
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              Insurance Enrolment
+            </span>
+            <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
+              Q3 2026
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-accent)]">
+            {fmtPct(kpis.insPct)}
+          </p>
+          <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+            <span className="font-mono-data text-[var(--cg-text)]">{fmtInt(kpis.ins26)}</span> enrolled ·{" "}
+            <span className="font-mono-data">{fmtPopCompact(kpis.uninsured)}</span> uninsured vs 2023 pop.
+          </p>
+        </div>
+
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              Approved Health Budget
+            </span>
+            <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
+              2026
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-text)]">
+            {kpis.bStatesCount > 0 ? fmtNairaCompact(kpis.bTotal) : "—"}
+          </p>
+          <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+            <span className="font-mono-data text-[var(--cg-text)]">
+              {fmtNairaPerPerson(kpis.bPerPerson)}
+            </span>
+            /person across {kpis.bStatesCount} reporting states (blank: Rivers, FCT)
+          </p>
+        </div>
+
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              H1 Actual Health Spending
+            </span>
+            <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
+              H1 2026
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-text)]">
+            {kpis.sStatesCount > 0 ? fmtNairaCompact(kpis.sTotal) : "—"}
+          </p>
+          <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+            <span className="font-mono-data text-[var(--cg-text)]">
+              {fmtNairaPerPerson(kpis.sPerPerson)}
+            </span>
+            /person · <span className="font-mono-data">{fmtPct(kpis.execPct)}</span> of annual budget ({kpis.sStatesCount} states)
+          </p>
+        </div>
+
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              Facility Density
+            </span>
+            <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
+              2026 / 2023 Pop
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-text)]">
+            {fmtDec(kpis.facPer100k)}{" "}
+            <span className="text-sm font-normal text-[var(--cg-text-muted)]">/ 100k</span>
+          </p>
+          <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+            <span className="font-mono-data text-[var(--cg-text)]">
+              {fmtInt(kpis.peoplePerPrimary)}
+            </span>{" "}
+            people per located Primary facility
+          </p>
+        </div>
+
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+              Essential Drugs Availability
+            </span>
+            <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
+              NHFS 2023
+            </span>
+          </div>
+          <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-text)]">
+            {fmtPct(kpis.avgDrugs)}
+          </p>
+          <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+            {selectedZone === "ALL"
+              ? "Official NBS/FMOH NHFS 2023 national average across all public facilities"
+              : `Unweighted state average across ${selectedZone} (NHFS 2023)`}
+          </p>
+        </div>
+      </section>
+
+      {/* Two Journalism Charts side by side on desktop */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Chart 1: Approved 2026 Health Budget vs H1 2026 Actual Spending per person */}
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-3">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--cg-text)]">
+                2026 Approved Budget vs. H1 2026 Spending per Person
+              </h2>
+              <p className="text-xs text-[var(--cg-text-muted)]">
+                Top {budgetChartData.length} reporting states (₦ per person, 2023 pop. baseline). Click a bar to open State Profile.
+              </p>
+            </div>
+            <span className="font-mono-data text-[11px] text-[var(--cg-text-muted)]">
+              BudgIT &amp; Osun BIR 2026
+            </span>
+          </div>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={budgetChartData}
+                margin={{ top: 8, right: 12, left: 4, bottom: 38 }}
+              >
+                <CartesianGrid strokeDasharray="2 2" stroke={gridColor} vertical={false} />
+                <XAxis
+                  dataKey="state"
+                  tick={{ fill: axisColor, fontSize: 11 }}
+                  angle={-35}
+                  textAnchor="end"
+                  interval={0}
+                  stroke={gridColor}
+                />
+                <YAxis
+                  tick={{ fill: axisColor, fontSize: 11, fontFamily: '"IBM Plex Mono", monospace' }}
+                  tickFormatter={(v: number) => `₦${Math.round(v / 1000)}k`}
+                  stroke={gridColor}
+                />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value: unknown, name: unknown) => [
+                    value === null || value === undefined ? "—" : fmtNairaPerPerson(Number(value)),
+                    name === "budgetPerPerson"
+                      ? "Approved Budget / Person (2026)"
+                      : "Actual Spending / Person (H1 2026)",
+                  ]}
+                />
+                <Bar
+                  dataKey="budgetPerPerson"
+                  fill={accentPrimary}
+                  radius={[1, 1, 0, 0]}
+                  cursor="pointer"
+                  onClick={(data) => {
+                    const sc = (data as { payload?: { state_code?: string } })?.payload?.state_code;
+                    if (sc) onSelectState(sc);
+                  }}
+                />
+                <Bar
+                  dataKey="spendingPerPerson"
+                  fill={accentSecondary}
+                  radius={[1, 1, 0, 0]}
+                  cursor="pointer"
+                  onClick={(data) => {
+                    const sc = (data as { payload?: { state_code?: string } })?.payload?.state_code;
+                    if (sc) onSelectState(sc);
+                  }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-4 text-[11px] text-[var(--cg-text-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3" style={{ backgroundColor: accentPrimary }} />
+              Approved 2026 Budget / Person
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3" style={{ backgroundColor: accentSecondary }} />
+              Actual H1 2026 Spending / Person
+            </span>
           </div>
         </div>
 
-        {/* Sort pills for quick mobile/desktop access */}
-        <div className="px-5 py-3 bg-stone-50 border-b border-stone-200 flex flex-wrap gap-2 items-center">
-          <span className="text-xs font-medium text-stone-600 mr-1">Sort by:</span>
-          {(
-            [
-              ["facilities_per_100k", "Facilities / 100k (2026)"],
-              ["people_per_primary", "People / Primary (2026)"],
-              ["insurance_coverage_pct_q3_2026", "Insurance % (Q3 2026)"],
-              ["budget_2026_per_person_naira", "Budget / Person (2026)"],
-              ["spending_h1_2026_per_person_naira", "H1 Spend / Person (2026)"],
-            ] as [SortKey, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => handleSort(key)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                sortKey === key
-                  ? "bg-[#0F766E] text-white border-[#0F766E]"
-                  : "bg-white text-black border-stone-300 hover:border-stone-500"
-              }`}
-            >
-              {label}
-              {sortMark(key)}
-            </button>
-          ))}
+        {/* Chart 2: Insurance Coverage % (Q3 2026) vs Facilities per 100k (2026) */}
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
+          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-3">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--cg-text)]">
+                Access vs. Insurance Gap (Q3 2026)
+              </h2>
+              <p className="text-xs text-[var(--cg-text-muted)]">
+                Located facilities per 100,000 people (x) vs. Q3 2026 insurance coverage % (y). Click any dot to inspect state.
+              </p>
+            </div>
+            <span className="font-mono-data text-[11px] text-[var(--cg-text-muted)]">
+              WHO 2026 × JAR Q3 2026
+            </span>
+          </div>
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 10, right: 16, left: 4, bottom: 20 }}>
+                <CartesianGrid strokeDasharray="2 2" stroke={gridColor} />
+                <XAxis
+                  type="number"
+                  dataKey="facilitiesPer100k"
+                  name="Facilities / 100k"
+                  tick={{ fill: axisColor, fontSize: 11, fontFamily: '"IBM Plex Mono", monospace' }}
+                  stroke={gridColor}
+                  label={{
+                    value: "Located Facilities per 100k (2026)",
+                    position: "insideBottom",
+                    offset: -12,
+                    fill: axisColor,
+                    fontSize: 11,
+                  }}
+                />
+                <YAxis
+                  type="number"
+                  dataKey="insurancePct"
+                  name="Insurance Coverage %"
+                  tick={{ fill: axisColor, fontSize: 11, fontFamily: '"IBM Plex Mono", monospace' }}
+                  tickFormatter={(v: number) => `${v}%`}
+                  stroke={gridColor}
+                />
+                <ZAxis type="number" dataKey="pop" range={[45, 220]} />
+                <Tooltip
+                  cursor={{ strokeDasharray: "3 3", stroke: axisColor }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload || !payload.length) return null;
+                    const d = payload[0].payload as {
+                      state: string;
+                      zone: string;
+                      facilitiesPer100k: number;
+                      insurancePct: number;
+                      pop: number;
+                      drugsPct: number | null;
+                    };
+                    return (
+                      <div style={tooltipStyle} className="p-2.5 space-y-1">
+                        <p className="font-semibold text-xs">
+                          {d.state}{" "}
+                          <span className="font-normal opacity-75">({d.zone})</span>
+                        </p>
+                        <p className="font-mono-data text-[11px]">
+                          Insurance (Q3 2026): <strong>{fmtPct(d.insurancePct)}</strong>
+                        </p>
+                        <p className="font-mono-data text-[11px]">
+                          Facilities / 100k (2026): <strong>{fmtDec(d.facilitiesPer100k)}</strong>
+                        </p>
+                        <p className="font-mono-data text-[11px]">
+                          Essential Drugs (NHFS 2023): <strong>{fmtPct(d.drugsPct)}</strong>
+                        </p>
+                        <p className="font-mono-data text-[11px]">
+                          Pop. (2023 Proj.): {fmtPopCompact(d.pop)}
+                        </p>
+                      </div>
+                    );
+                  }}
+                />
+                <Scatter
+                  data={scatterData}
+                  fill={accentPrimary}
+                  fillOpacity={0.82}
+                  stroke={isDark ? "#F4F4F4" : "#161616"}
+                  strokeWidth={0.75}
+                  cursor="pointer"
+                  onClick={(node) => {
+                    const sc = (node as { payload?: { state_code?: string } })?.payload?.state_code;
+                    if (sc) onSelectState(sc);
+                  }}
+                />
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="mt-2 text-[11px] text-[var(--cg-text-muted)]">
+            Dot area scales with 2023 projected state population. High-facility, low-insurance states appear in the bottom-right quadrant.
+          </p>
+        </div>
+      </section>
+
+      {/* Sortable State Ranking Table */}
+      <section className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px]">
+        <div className="p-4 border-b border-[var(--cg-border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--cg-text)]">
+              State Ranking Table ({sortedStates.length}{" "}
+              {sortedStates.length === 37 ? "States & FCT" : "States"})
+            </h2>
+            <p className="text-xs text-[var(--cg-text-muted)]">
+              Click any column header to sort. Click a state name to open its full State Profile. Blank cells (—) indicate no published official figure.
+            </p>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
+          <table className="w-full text-left border-collapse min-w-[820px]">
             <thead>
-              <tr className="border-b border-stone-200 bg-stone-50 text-xs font-semibold text-stone-700">
-                <th className="sticky left-0 z-10 bg-stone-50 py-3 pl-5 pr-3 whitespace-nowrap">
-                  <button type="button" onClick={() => handleSort("state")} className="min-h-[44px] text-left font-semibold">
-                    State{sortMark("state")}
-                  </button>
-                </th>
-                <th className="py-3 px-3 whitespace-nowrap">Zone</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Pop. (2023 proj.)</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Located Fac. (2026)</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">
+              <tr className="border-b border-[var(--cg-border)] bg-[var(--cg-surface-alt)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
+                <th className="py-2.5 px-3">
                   <button
                     type="button"
-                    onClick={() => handleSort("facilities_per_100k")}
-                    className="min-h-[44px] text-right font-semibold"
+                    onClick={() => toggleSort("state")}
+                    className="min-h-[36px] text-left hover:text-[var(--cg-text)]"
                   >
-                    Fac. / 100k (2026){sortMark("facilities_per_100k")}
+                    State{sortIndicator("state")}
                   </button>
                 </th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">
+                <th className="py-2.5 px-3 text-right">
                   <button
                     type="button"
-                    onClick={() => handleSort("people_per_primary")}
-                    className="min-h-[44px] text-right font-semibold"
+                    onClick={() => toggleSort("population_2023")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
                   >
-                    People / Primary (2026){sortMark("people_per_primary")}
+                    Pop. (2023){sortIndicator("population_2023")}
                   </button>
                 </th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">
+                <th className="py-2.5 px-3 text-right">
                   <button
                     type="button"
-                    onClick={() => handleSort("insurance_coverage_pct_q3_2026")}
-                    className="min-h-[44px] text-right font-semibold"
+                    onClick={() => toggleSort("facilities_total")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
                   >
-                    Insurance % (Q3 2026){sortMark("insurance_coverage_pct_q3_2026")}
+                    Facilities (2026){sortIndicator("facilities_total")}
                   </button>
                 </th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">
+                <th className="py-2.5 px-3 text-right">
                   <button
                     type="button"
-                    onClick={() => handleSort("budget_2026_per_person_naira")}
-                    className="min-h-[44px] text-right font-semibold"
+                    onClick={() => toggleSort("facilities_per_100k")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
                   >
-                    Budget / Person (2026){sortMark("budget_2026_per_person_naira")}
+                    Fac. / 100k (2026){sortIndicator("facilities_per_100k")}
                   </button>
                 </th>
-                <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                <th className="py-2.5 px-3 text-right">
                   <button
                     type="button"
-                    onClick={() => handleSort("spending_h1_2026_per_person_naira")}
-                    className="min-h-[44px] text-right font-semibold"
+                    onClick={() => toggleSort("insurance_coverage_pct_q3_2026")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
                   >
-                    H1 Spend / Person (2026){sortMark("spending_h1_2026_per_person_naira")}
+                    Insurance % (Q3 2026){sortIndicator("insurance_coverage_pct_q3_2026")}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("nhfs_2023_essential_drugs_pct")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                  >
+                    Drugs Ready % (2023){sortIndicator("nhfs_2023_essential_drugs_pct")}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("budget_2026_per_person_naira")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                  >
+                    Budget / Person (2026){sortIndicator("budget_2026_per_person_naira")}
+                  </button>
+                </th>
+                <th className="py-2.5 px-3 text-right">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("spending_h1_2026_per_person_naira")}
+                    className="min-h-[36px] hover:text-[var(--cg-text)]"
+                  >
+                    H1 Spend / Person (2026){sortIndicator("spending_h1_2026_per_person_naira")}
                   </button>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
+            <tbody className="divide-y divide-[var(--cg-border)] text-xs">
               {sortedStates.map((s) => (
-                <tr key={s.state_code} className="hover:bg-stone-50 transition-colors">
-                  <td className="sticky left-0 bg-white py-2.5 pl-5 pr-3 whitespace-nowrap font-medium">
+                <tr
+                  key={s.state_code}
+                  className="hover:bg-[var(--cg-surface-alt)] transition-colors"
+                >
+                  <td className="py-2.5 px-3">
                     <button
                       type="button"
                       onClick={() => onSelectState(s.state_code)}
-                      className="min-h-[44px] text-left text-[#0F766E] hover:underline font-semibold"
+                      className="text-left font-semibold text-[var(--cg-accent)] hover:underline"
                     >
                       {s.state}
                     </button>
+                    <span className="block text-[11px] text-[var(--cg-text-muted)]">{s.zone}</span>
                   </td>
-                  <td className="py-2.5 px-3 whitespace-nowrap text-stone-600 text-xs">{s.zone}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{fmtInt(s.population_2023)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{fmtInt(s.facilities_total)}</td>
-                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap font-medium">
-                    {fmtDec(s.facilities_per_100k, 2)}
+                  <td className="py-2.5 px-3 text-right font-mono-data">
+                    {fmtPopCompact(s.population_2023)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
-                    {fmtInt(s.people_per_primary)}
+                  <td className="py-2.5 px-3 text-right font-mono-data">
+                    {fmtInt(s.facilities_total)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap font-medium">
-                    {fmtPct(s.insurance_coverage_pct_q3_2026, 2)}
+                  <td className="py-2.5 px-3 text-right font-mono-data">
+                    {fmtDec(s.facilities_per_100k)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right font-mono-data font-medium">
+                    {fmtPct(s.insurance_coverage_pct_q3_2026)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono-data">
+                    {fmtPct(s.nhfs_2023_essential_drugs_pct)}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono-data">
                     {fmtNairaPerPerson(s.budget_2026_per_person_naira)}
                   </td>
-                  <td className="py-2.5 pl-3 pr-5 text-right tabular-nums whitespace-nowrap">
+                  <td className="py-2.5 px-3 text-right font-mono-data">
                     {fmtNairaPerPerson(s.spending_h1_2026_per_person_naira)}
                   </td>
                 </tr>

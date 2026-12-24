@@ -1,0 +1,261 @@
+import Papa from "papaparse";
+import type {
+  FacilityRow,
+  LgaRecord,
+  ManifestEntry,
+  StateRecord,
+  SummaryData,
+  ValidationCheck,
+} from "../types";
+
+async function fetchCsv<T extends Record<string, string>>(url: string): Promise<T[]> {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ${url} (${res.status})`);
+  }
+  const text = await res.text();
+  const parsed = Papa.parse<T>(text, {
+    header: true,
+    skipEmptyLines: true,
+  });
+  return parsed.data;
+}
+
+function optNum(v: string | undefined): number | null {
+  if (v === undefined || v === null) return null;
+  const trimmed = v.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+function optStr(v: string | undefined): string | null {
+  if (v === undefined || v === null) return null;
+  const trimmed = v.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+export async function loadCoreData(): Promise<{
+  summary: SummaryData;
+  states: StateRecord[];
+  lgas: LgaRecord[];
+}> {
+  const [
+    dimStates,
+    dimPop,
+    factHealth,
+    dimLga,
+    aggState,
+    aggLga,
+    manifestRows,
+    valRes,
+  ] = await Promise.all([
+    fetchCsv<Record<string, string>>("/data/dim_state.csv"),
+    fetchCsv<Record<string, string>>("/data/dim_population.csv"),
+    fetchCsv<Record<string, string>>("/data/fact_state_health.csv"),
+    fetchCsv<Record<string, string>>("/data/dim_lga.csv"),
+    fetchCsv<Record<string, string>>("/data/agg_state_facilities.csv"),
+    fetchCsv<Record<string, string>>("/data/agg_lga_facilities.csv"),
+    fetchCsv<Record<string, string>>("/data/manifest.csv"),
+    fetch("/data/validation_summary.json").then((r) => {
+      if (!r.ok) throw new Error("Failed to fetch validation_summary.json");
+      return r.json();
+    }),
+  ]);
+
+  const popByCode = new Map(dimPop.map((r) => [r.state_code, r]));
+  const healthByCode = new Map(factHealth.map((r) => [r.state_code, r]));
+  const facByCode = new Map(aggState.map((r) => [r.state_code, r]));
+  const lgaAggById = new Map(aggLga.map((r) => [r.lga_id, r]));
+
+  const states: StateRecord[] = dimStates.map((st) => {
+    const sc = st.state_code;
+    const pop = Number(popByCode.get(sc)?.population_2023 ?? 0);
+    const h = healthByCode.get(sc) ?? {};
+    const f = facByCode.get(sc) ?? {};
+
+    const total = Number(f.facilities_total ?? 0);
+    const primary = Number(f.facilities_primary ?? 0);
+    const secondary = Number(f.facilities_secondary ?? 0);
+    const tertiary = Number(f.facilities_tertiary ?? 0);
+    const missingLevel = Number(f.facilities_missing_level ?? 0);
+    const pub = Number(f.ownership_public ?? 0);
+    const pubPrim = Number(f.ownership_public_primary ?? 0);
+    const priv = Number(f.ownership_private ?? 0);
+    const fbo = Number(f.ownership_faith_based ?? 0);
+    const ngo = Number(f.ownership_ngo ?? 0);
+    const unk = Number(f.ownership_unknown ?? 0);
+    const validCoords = Number(f.valid_coordinates ?? 0);
+    const missType = Number(f.missing_type ?? 0);
+    const missStatus = Number(f.missing_operating_status ?? 0);
+
+    const b26 = optNum(h.approved_health_budget_2026_naira);
+    const s26 = optNum(h.spending_h1_2026_naira);
+    const ins26 = optNum(h.insurance_enrolled_q3_2026);
+    const ins25 = optNum(h.insurance_enrolled_q3_2025);
+
+    return {
+      state_code: sc,
+      state: st.state,
+      zone: st.zone,
+      population_2023: pop,
+      facilities_total: total,
+      facilities_primary: primary,
+      facilities_secondary: secondary,
+      facilities_tertiary: tertiary,
+      facilities_missing_level: missingLevel,
+      ownership_public: pub,
+      ownership_public_primary: pubPrim,
+      ownership_private: priv,
+      ownership_faith_based: fbo,
+      ownership_ngo: ngo,
+      ownership_unknown: unk,
+      valid_coordinates: validCoords,
+      valid_coordinate_pct: total > 0 ? Number(((validCoords / total) * 100).toFixed(2)) : null,
+      missing_type: missType,
+      missing_operating_status: missStatus,
+      facilities_per_100k: pop > 0 ? Number(((total / pop) * 100_000).toFixed(2)) : null,
+      people_per_facility: total > 0 ? Math.round(pop / total) : null,
+      primary_per_100k: pop > 0 ? Number(((primary / pop) * 100_000).toFixed(2)) : null,
+      people_per_primary: primary > 0 ? Math.round(pop / primary) : null,
+      public_primary_per_100k: pop > 0 ? Number(((pubPrim / pop) * 100_000).toFixed(2)) : null,
+      approved_budget_2026_naira: b26,
+      budget_2026_per_person_naira: b26 !== null && pop > 0 ? Number((b26 / pop).toFixed(2)) : null,
+      budget_2026_year: optStr(h.budget_2026_year),
+      budget_2026_source: optStr(h.budget_2026_source),
+      budget_2026_source_page: optStr(h.budget_2026_source_page),
+      spending_h1_2026_naira: s26,
+      spending_h1_2026_per_person_naira: s26 !== null && pop > 0 ? Number((s26 / pop).toFixed(2)) : null,
+      spending_h1_2026_year: optStr(h.spending_h1_2026_year),
+      spending_h1_2026_source_page: optStr(h.spending_h1_2026_source_page),
+      h1_2026_execution_pct: b26 !== null && b26 > 0 && s26 !== null ? Number(((s26 / b26) * 100).toFixed(2)) : null,
+      health_fiscal_priority_h1_2026_pct: optNum(h.health_fiscal_priority_h1_2026_pct),
+      approved_budget_2025_naira: optNum(h.approved_health_budget_2025_naira),
+      spending_h1_2025_naira: optNum(h.spending_h1_2025_naira),
+      insurance_enrolled_q3_2026: ins26,
+      insurance_coverage_pct_q3_2026:
+        ins26 !== null && pop > 0 ? Number(((ins26 / pop) * 100).toFixed(2)) : null,
+      uninsured_people_q3_2026_vs_2023_pop: ins26 !== null ? Math.max(0, pop - ins26) : null,
+      insurance_2026_year: optStr(h.insurance_2026_year),
+      insurance_2026_source_page: optStr(h.insurance_2026_source_page),
+      insurance_enrolled_q3_2025: ins25,
+      nhfs_2023_essential_drugs_pct: optNum(h.nhfs_2023_essential_drugs_pct),
+      nhfs_2023_basic_equipment_pct: optNum(h.nhfs_2023_basic_equipment_pct),
+      nhfs_2023_anc_services_pct: optNum(h.nhfs_2023_anc_services_pct),
+      readiness_2023_year: optStr(h.readiness_2023_year),
+      readiness_2023_source: optStr(h.readiness_2023_source),
+    };
+  });
+
+  const lgas: LgaRecord[] = dimLga.map((r) => {
+    const a = lgaAggById.get(r.lga_id) ?? {};
+    return {
+      lga_id: r.lga_id,
+      lga: r.lga,
+      state_code: r.state_code,
+      state: r.state,
+      total: Number(a.total ?? 0),
+      primary: Number(a.primary ?? 0),
+      secondary: Number(a.secondary ?? 0),
+      tertiary: Number(a.tertiary ?? 0),
+      public_tagged: Number(a.public_tagged ?? 0),
+      public_primary_tagged: Number(a.public_primary_tagged ?? 0),
+      private_tagged: Number(a.private_tagged ?? 0),
+      fbo_tagged: Number(a.fbo_tagged ?? 0),
+      ngo_tagged: Number(a.ngo_tagged ?? 0),
+      unknown_ownership: Number(a.unknown_ownership ?? 0),
+      missing_type: Number(a.missing_type ?? 0),
+    };
+  });
+
+  const totalPop = states.reduce((s, x) => s + x.population_2023, 0);
+  const totalLocated = states.reduce((s, x) => s + x.facilities_total, 0);
+  const whoPublishedTotal = 20732;
+  const totalPrimary = states.reduce((s, x) => s + x.facilities_primary, 0);
+  const totalPubPrimary = states.reduce((s, x) => s + x.ownership_public_primary, 0);
+  const totalUnknownOwn = states.reduce((s, x) => s + x.ownership_unknown, 0);
+  const totalMissStatus = states.reduce((s, x) => s + x.missing_operating_status, 0);
+  const totalMissType = states.reduce((s, x) => s + x.missing_type, 0);
+  const totalIns26 = states.reduce((s, x) => s + (x.insurance_enrolled_q3_2026 ?? 0), 0);
+  const totalIns25 = states.reduce((s, x) => s + (x.insurance_enrolled_q3_2025 ?? 0), 0);
+
+  const b26States = states.filter((x) => x.approved_budget_2026_naira !== null);
+  const b26Total = b26States.reduce((s, x) => s + (x.approved_budget_2026_naira ?? 0), 0);
+  const b26Pop = b26States.reduce((s, x) => s + x.population_2023, 0);
+
+  const s26States = states.filter((x) => x.spending_h1_2026_naira !== null);
+  const s26Total = s26States.reduce((s, x) => s + (x.spending_h1_2026_naira ?? 0), 0);
+  const s26Pop = s26States.reduce((s, x) => s + x.population_2023, 0);
+  const b26ForS26States = s26States.reduce((s, x) => s + (x.approved_budget_2026_naira ?? 0), 0);
+
+  const manifest: ManifestEntry[] = manifestRows.map((m) => ({
+    source_name: m.source_name ?? "",
+    file_name: m.file_name ?? "",
+    source_url: m.source_url ?? "",
+    download_date: m.download_date ?? "",
+    sha256: m.sha256 ?? "",
+    status: m.status ?? "",
+    notes: m.notes ?? "",
+  }));
+
+  const checks: ValidationCheck[] = Array.isArray(valRes.checks) ? valRes.checks : [];
+
+  const summary: SummaryData = {
+    generated_at: valRes.generated_at ?? new Date().toISOString(),
+    headlines: {
+      who_total_facilities: whoPublishedTotal,
+      who_located_facilities: totalLocated,
+      who_unlocated_facilities: whoPublishedTotal - totalLocated,
+      who_located_pct: Number(((totalLocated / whoPublishedTotal) * 100).toFixed(2)),
+      population_2023: totalPop,
+      facilities_per_100k_located: Number(((totalLocated / totalPop) * 100_000).toFixed(2)),
+      people_per_located_facility: Math.round(totalPop / totalLocated),
+      primary_facilities: totalPrimary,
+      public_primary_tagged: totalPubPrimary,
+      unknown_ownership_count: totalUnknownOwn,
+      unknown_ownership_pct: Number(((totalUnknownOwn / totalLocated) * 100).toFixed(2)),
+      missing_operating_status_count: totalMissStatus,
+      missing_type_count: totalMissType,
+      lgas_count: lgas.length,
+      insurance_enrolled_q3_2026: totalIns26,
+      insurance_enrolled_q3_2025: totalIns25,
+      insurance_coverage_pct_q3_2026: Number(((totalIns26 / totalPop) * 100).toFixed(2)),
+      uninsured_q3_2026_vs_2023_pop: totalPop - totalIns26,
+      approved_budget_2026_total_naira: b26Total,
+      approved_budget_2026_states_reporting: b26States.length,
+      approved_budget_2026_per_person_reporting: b26Pop > 0 ? Number((b26Total / b26Pop).toFixed(2)) : 0,
+      spending_h1_2026_total_naira: s26Total,
+      spending_h1_2026_states_reporting: s26States.length,
+      spending_h1_2026_per_person_reporting: s26Pop > 0 ? Number((s26Total / s26Pop).toFixed(2)) : 0,
+      h1_2026_execution_pct_34_states:
+        b26ForS26States > 0 ? Number(((s26Total / b26ForS26States) * 100).toFixed(2)) : 0,
+      nhfs_2023_essential_drugs_national_pct: 35.02,
+    },
+    validation: {
+      all_passed: Boolean(valRes.all_passed),
+      checks_passed: Number(valRes.checks_passed ?? checks.filter((c) => c.passed).length),
+      checks_total: Number(valRes.checks_total ?? checks.length),
+      checks,
+    },
+    manifest,
+  };
+
+  return { summary, states, lgas };
+}
+
+export async function loadFacilitiesCsv(): Promise<FacilityRow[]> {
+  const rows = await fetchCsv<Record<string, string>>("/data/dim_facility.csv");
+  return rows.map((r) => ({
+    facility_id: r.facility_id ?? "",
+    facility_name: r.facility_name ?? "",
+    state_code: r.state_code ?? "",
+    state: r.state ?? "",
+    lga: r.lga ?? "",
+    facility_type: optStr(r.facility_type),
+    facility_level: optStr(r.facility_level),
+    ownership_group: r.ownership_group || "Unknown",
+    latitude: optNum(r.latitude),
+    longitude: optNum(r.longitude),
+    coordinate_flag: r.coordinate_flag || "valid",
+  }));
+}

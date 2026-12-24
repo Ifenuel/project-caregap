@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FacilitiesBundle, LgaRecord, StateRecord, SummaryData, TabId } from "./types";
+import type {
+  FacilityRow,
+  LgaRecord,
+  StateRecord,
+  SummaryData,
+  TabId,
+  ThemeMode,
+} from "./types";
+import { loadCoreData, loadFacilitiesCsv } from "./utils/csvLoader";
 import { NationalOverview } from "./components/NationalOverview";
 import { StateProfile } from "./components/StateProfile";
 import { AccessMap } from "./components/AccessMap";
@@ -8,8 +16,8 @@ import { NotesAndSources } from "./components/NotesAndSources";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "National Overview" },
+  { id: "map", label: "Nigeria Map" },
   { id: "state", label: "State Profile" },
-  { id: "map", label: "Access Map" },
   { id: "search", label: "Facility Search" },
   { id: "notes", label: "Notes & Sources" },
 ];
@@ -21,7 +29,7 @@ function readUrlState() {
   return {
     tab,
     state: sp.get("state") || "NG-LA",
-    mapState: sp.get("mapState") || "ALL",
+    mapState: sp.get("mapState") || "NG-LA",
     q: sp.get("q") || "",
     searchState: sp.get("s_state") || "ALL",
     lga: sp.get("lga") || "ALL",
@@ -32,14 +40,43 @@ function readUrlState() {
   };
 }
 
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem("caregap-theme");
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {
+    // ignore storage access errors
+  }
+  return "light";
+}
+
 export function App() {
   const [urlState, setUrlState] = useState(readUrlState);
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [states, setStates] = useState<StateRecord[]>([]);
   const [lgas, setLgas] = useState<LgaRecord[]>([]);
-  const [facilities, setFacilities] = useState<FacilitiesBundle | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Lazy-loaded facility CSV state for Facility Search
+  const [facilities, setFacilities] = useState<FacilityRow[] | null>(null);
+  const [facilitiesLoading, setFacilitiesLoading] = useState<boolean>(false);
+  const [facilitiesError, setFacilitiesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === "dark") {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+    try {
+      localStorage.setItem("caregap-theme", theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
 
   useEffect(() => {
     const onPop = () => setUrlState(readUrlState());
@@ -47,48 +84,54 @@ export function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Load core star-schema CSVs directly in the browser on mount
   useEffect(() => {
     let cancelled = false;
-    async function loadData() {
+    async function init() {
       try {
         setLoading(true);
-        const [sumRes, stRes, lgaRes, facRes] = await Promise.all([
-          fetch("/data/summary.json"),
-          fetch("/data/states.json"),
-          fetch("/data/lgas.json"),
-          fetch("/data/facilities.json"),
-        ]);
-        if (!sumRes.ok || !stRes.ok || !lgaRes.ok || !facRes.ok) {
-          throw new Error("Unable to load CareGap NG data files.");
-        }
-        const [sumJson, stJson, lgaJson, facJson] = await Promise.all([
-          sumRes.json(),
-          stRes.json(),
-          lgaRes.json(),
-          facRes.json(),
-        ]);
+        const data = await loadCoreData();
         if (!cancelled) {
-          setSummary(sumJson);
-          setStates(stJson);
-          setLgas(lgaJson);
-          setFacilities(facJson);
+          setSummary(data.summary);
+          setStates(data.states);
+          setLgas(data.lgas);
           setErrorMsg(null);
         }
       } catch {
         if (!cancelled) {
           setErrorMsg(
-            "We could not load the public health dataset right now. Please refresh the page to try again."
+            "Unable to load the CareGap NG public health CSV files right now. Please refresh to try again."
           );
         }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
-    loadData();
+    init();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const fetchFacilitiesIfNeeded = useCallback(async () => {
+    if (facilities !== null || facilitiesLoading) return;
+    try {
+      setFacilitiesLoading(true);
+      setFacilitiesError(null);
+      const rows = await loadFacilitiesCsv();
+      setFacilities(rows);
+    } catch {
+      setFacilitiesError("Could not load dim_facility.csv. Please try again.");
+    } finally {
+      setFacilitiesLoading(false);
+    }
+  }, [facilities, facilitiesLoading]);
+
+  useEffect(() => {
+    if (urlState.tab === "search" && facilities === null && !facilitiesLoading && !facilitiesError) {
+      void fetchFacilitiesIfNeeded();
+    }
+  }, [urlState.tab, facilities, facilitiesLoading, facilitiesError, fetchFacilitiesIfNeeded]);
 
   const updateUrl = useCallback((updates: Record<string, string | number | null>) => {
     const sp = new URLSearchParams(window.location.search);
@@ -109,7 +152,7 @@ export function App() {
     updateUrl({ tab });
   }
 
-  function handleSelectStateFromOverview(stateCode: string) {
+  function handleSelectState(stateCode: string) {
     updateUrl({ tab: "state", state: stateCode });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -120,26 +163,55 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F5F4] text-black flex flex-col">
-      {/* Header */}
-      <header className="bg-white border-b border-stone-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1">
+    <div className="min-h-screen bg-[var(--cg-bg)] text-[var(--cg-text)] flex flex-col transition-colors">
+      {/* IBM Carbon Architectural Header */}
+      <header className="bg-[var(--cg-surface)] border-b border-[var(--cg-border)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-4">
+          <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-serif-editorial font-bold tracking-tight text-black">
-                CareGap NG
-              </h1>
-              <p className="mt-1 text-xs sm:text-sm text-stone-600 max-w-2xl">
-                Public health facility access, state health budgets, H1 2026 spending, and health insurance coverage
-                across Nigeria&apos;s 36 states and FCT.
+              <div className="flex items-center gap-2.5">
+                <span className="inline-block w-2.5 h-6 bg-[var(--cg-accent)]" aria-hidden="true" />
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--cg-text)]">
+                  CareGap NG
+                </h1>
+              </div>
+              <p className="mt-1.5 text-xs sm:text-sm text-[var(--cg-text-muted)] max-w-2xl">
+                Public health facility access, state health budgets, H1 2026 spending, insurance coverage, and NHFS
+                2023 readiness across Nigeria&apos;s 36 states and FCT.
               </p>
             </div>
-            <div className="text-xs text-stone-500">
-              Latest published years: 2026 (Facilities, Budgets, Q3 Insurance) · 2023 Pop. Baseline
-            </div>
+
+            {/* Light / Dark Theme Toggle */}
+            <button
+              type="button"
+              onClick={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+              aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+              className="min-h-[44px] px-3 py-2 rounded-[2px] border border-[var(--cg-border-strong)] bg-[var(--cg-surface-alt)] text-[var(--cg-text)] text-xs font-medium inline-flex items-center gap-2 hover:border-[var(--cg-accent)] shrink-0"
+            >
+              {theme === "light" ? (
+                <>
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+                  </svg>
+                  <span>Dark</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+                  </svg>
+                  <span>Light</span>
+                </>
+              )}
+            </button>
           </div>
 
-          {/* Mobile: wraps cleanly into 2 visible rows (never horizontal overflow). Every tap target >= 44px */}
+          <div className="mt-2 font-mono-data text-[11px] text-[var(--cg-text-muted)]">
+            Published data: WHO RDHUB 2026 · BudgIT &amp; Osun BIR 2026 · JAR Q3 2026 · NBS Pop. &amp; NHFS 2023
+          </div>
+
+          {/* Mobile: wraps cleanly into 2 visible rows (3 + 2), never overflows sideways. Every tap target >= 44px */}
           <nav aria-label="Primary navigation" className="mt-4">
             <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5">
               {TABS.map((t) => {
@@ -150,10 +222,10 @@ export function App() {
                     type="button"
                     onClick={() => setTab(t.id)}
                     aria-current={active ? "page" : undefined}
-                    className={`min-h-[44px] px-2.5 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-medium border transition-colors text-center leading-tight ${
+                    className={`min-h-[44px] px-2.5 sm:px-4 py-2 rounded-[2px] text-xs sm:text-sm font-medium border transition-colors text-center leading-tight ${
                       active
-                        ? "bg-[#0F766E] text-white border-[#0F766E]"
-                        : "bg-white text-black border-stone-300 hover:border-stone-500"
+                        ? "bg-[var(--cg-accent)] text-white dark:text-[#161616] border-[var(--cg-accent)] font-semibold"
+                        : "bg-[var(--cg-surface)] text-[var(--cg-text)] border-[var(--cg-border-strong)] hover:border-[var(--cg-accent)]"
                     }`}
                   >
                     {t.label}
@@ -166,21 +238,25 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {loading ? (
-          <div className="bg-white border border-stone-200 rounded-lg p-10 text-center">
-            <p className="text-sm font-medium text-black">Loading CareGap NG dataset...</p>
-            <p className="mt-1 text-xs text-stone-500">
-              Preparing 19,618 located facilities, 37 state profiles, and official financing tables.
+          <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-10 text-center">
+            <p className="text-sm font-semibold text-[var(--cg-text)]">
+              Loading CareGap NG CSV tables...
+            </p>
+            <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
+              Parsing official state, population, financing, insurance, and readiness datasets in your browser.
             </p>
           </div>
-        ) : errorMsg || !summary || !facilities ? (
-          <div className="bg-white border border-stone-200 rounded-lg p-8 text-center">
-            <p className="text-sm font-medium text-black">{errorMsg ?? "Data is temporarily unavailable."}</p>
+        ) : errorMsg || !summary ? (
+          <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-8 text-center">
+            <p className="text-sm font-medium text-[var(--cg-text)]">
+              {errorMsg ?? "Data is temporarily unavailable."}
+            </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-4 min-h-[44px] px-4 py-2 rounded-md bg-[#0F766E] text-white text-sm font-medium"
+              className="mt-4 min-h-[44px] px-4 py-2 rounded-[2px] bg-[var(--cg-accent)] text-white dark:text-[#161616] text-xs font-semibold"
             >
               Reload page
             </button>
@@ -191,32 +267,35 @@ export function App() {
               <NationalOverview
                 summary={summary}
                 states={states}
-                onSelectState={handleSelectStateFromOverview}
-              />
-            )}
-            {urlState.tab === "state" && (
-              <StateProfile
-                states={states}
-                selectedStateCode={urlState.state}
-                onChangeState={(code) => updateUrl({ state: code })}
-                onOpenMapForState={handleOpenMapForState}
+                theme={theme}
+                onSelectState={handleSelectState}
               />
             )}
             {urlState.tab === "map" && (
               <AccessMap
                 states={states}
                 lgas={lgas}
-                facilities={facilities.rows}
+                theme={theme}
                 initialStateCode={urlState.mapState}
-                onChangeState={(code) => updateUrl({ mapState: code === "ALL" ? null : code })}
-                onOpenState={handleSelectStateFromOverview}
+                onOpenStateProfile={handleSelectState}
+              />
+            )}
+            {urlState.tab === "state" && (
+              <StateProfile
+                states={states}
+                selectedStateCode={urlState.state}
+                theme={theme}
+                onChangeState={(code) => updateUrl({ state: code })}
+                onOpenMapForState={handleOpenMapForState}
               />
             )}
             {urlState.tab === "search" && (
               <FacilitySearch
                 states={states}
                 lgas={lgas}
-                facilities={facilities.rows}
+                facilities={facilities}
+                facilitiesLoading={facilitiesLoading}
+                facilitiesError={facilitiesError}
                 query={urlState.q}
                 stateCode={urlState.searchState}
                 lga={urlState.lga}
@@ -224,6 +303,10 @@ export function App() {
                 level={urlState.level}
                 coordStatus={urlState.coord}
                 page={urlState.page}
+                onRetryLoad={() => {
+                  setFacilitiesError(null);
+                  void fetchFacilitiesIfNeeded();
+                }}
                 onUpdateParams={(updates) => {
                   const mapped: Record<string, string | number | null> = { ...updates };
                   if ("state" in updates) {
@@ -240,11 +323,11 @@ export function App() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-stone-200 mt-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-stone-600">
+      <footer className="bg-[var(--cg-surface)] border-t border-[var(--cg-border)] mt-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-[var(--cg-text-muted)]">
           <span>
-            CareGap NG · Publicly published sources (WHO Africa RDHUB 2026, NBS 2023, BudgIT Nov 2026, JAR 2026 /
-            NHIA, GRID3 / geoBoundaries).
+            CareGap NG · Official public sources only (WHO Africa RDHUB 2026, NBS Pop. &amp; NHFS 2023, BudgIT &amp;
+            Osun BIR 2026, JAR Q3 2026).
           </span>
           <span>Facility presence is not quality or readiness. Missing official values stay blank.</span>
         </div>
