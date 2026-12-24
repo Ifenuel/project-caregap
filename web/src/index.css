@@ -98,3 +98,12 @@
 .dark .leaflet-control-attribution a {
   color: #08BDBA !important;
 }
+
+/* Larger zoom controls for touch screens */
+.leaflet-touch .leaflet-bar a,
+.leaflet-control-zoom a {
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  font-size: 20px !important;
+}

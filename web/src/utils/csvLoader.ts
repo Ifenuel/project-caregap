@@ -299,10 +299,12 @@ export async function loadCoreData(): Promise<{
 }
 
 export async function loadFacilitiesCsv(): Promise<FacilityRow[]> {
-  // The facility table is published as two shards (each under the hosting file-size limit).
+  // The facility table is published as four shards (each under the hosting file-size limit).
   const parts = await Promise.all([
     fetchCsv<Record<string, string>>("/data/dim_facility_part1.csv"),
     fetchCsv<Record<string, string>>("/data/dim_facility_part2.csv"),
+    fetchCsv<Record<string, string>>("/data/dim_facility_part3.csv"),
+    fetchCsv<Record<string, string>>("/data/dim_facility_part4.csv"),
   ]);
   const rows = parts.flat();
   return rows.map((r) => ({

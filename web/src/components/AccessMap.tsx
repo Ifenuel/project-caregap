@@ -27,7 +27,9 @@ type MetricKey =
   | "approved_budget_2026_naira"
   | "budget_2026_per_person_naira"
   | "spending_h1_2026_per_person_naira"
-  | "nhfs_2023_essential_drugs_pct";
+  | "nhfs_2023_essential_drugs_pct"
+  | "facilities_total"
+  | "vacc_fully_basic_2025_pct";
 
 interface MetricDef {
   key: MetricKey;
@@ -39,12 +41,14 @@ interface MetricDef {
 const METRICS: MetricDef[] = [
   { key: "insurance_coverage_pct_q3_2026", label: "Insurance Coverage %", year: "Q3 2026", format: fmtPct },
   { key: "insurance_enrolled_q3_2026", label: "Insurance Enrolment", year: "Q3 2026", format: fmtInt },
+  { key: "facilities_total", label: "Facility Count", year: "2026", format: fmtInt },
   { key: "facilities_per_100k", label: "Facilities / 100k", year: "2026", format: (v) => fmtDec(v, 2) },
   { key: "population_2023", label: "Population", year: "2023 Proj.", format: fmtPopCompact },
   { key: "approved_budget_2026_naira", label: "Approved Budget", year: "2026", format: fmtNairaCompact },
   { key: "budget_2026_per_person_naira", label: "Budget / Person", year: "2026", format: fmtNairaPerPerson },
   { key: "spending_h1_2026_per_person_naira", label: "H1 Spending / Person", year: "H1 2026", format: fmtNairaPerPerson },
   { key: "nhfs_2023_essential_drugs_pct", label: "Essential Drugs %", year: "NHFS 2023", format: fmtPct },
+  { key: "vacc_fully_basic_2025_pct", label: "Fully Vaccinated (8 basic) %", year: "2025–26 Mini DHS", format: fmtPct },
 ];
 
 const LIGHT_RAMP = ["#E6F4F1", "#B2DFDB", "#4DB6AC", "#007D79", "#004144"];
@@ -145,7 +149,17 @@ export function AccessMap({
     });
     map.attributionControl.setPrefix("Boundaries: geoBoundaries / GRID3 (CC BY 4.0)");
     mapRef.current = map;
+    const onResize = () => {
+      map.invalidateSize();
+      if (geoLayerRef.current) {
+        map.fitBounds(geoLayerRef.current.getBounds(), { padding: [12, 12] });
+      }
+    };
+    window.addEventListener("resize", onResize);
+    (map as unknown as { _cgResize?: () => void })._cgResize = onResize;
     return () => {
+      const handler = (map as unknown as { _cgResize?: () => void })._cgResize;
+      if (handler) window.removeEventListener("resize", handler);
       map.remove();
       mapRef.current = null;
       geoLayerRef.current = null;
@@ -233,50 +247,73 @@ export function AccessMap({
     layer.addTo(map);
     geoLayerRef.current = layer;
 
-    if (!map.getBounds().contains([9.082, 8.6753])) {
-      map.fitBounds(layer.getBounds(), { padding: [16, 16] });
-    }
+    // Always frame the whole of Nigeria (all 36 states + FCT); never zoom to one state.
+    map.fitBounds(layer.getBounds(), { padding: [12, 12] });
   }, [geojson, stateByCode, metric, minVal, maxVal, selectedCode, isDark]);
 
   const ramp = isDark ? DARK_RAMP : LIGHT_RAMP;
 
   return (
     <div className="space-y-4">
-      {/* Metric Selector Pills */}
+      {/* Metric Layer + State dropdowns */}
       <section className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
           <div>
             <h2 className="text-base font-semibold text-[var(--cg-text)]">
-              Interactive Nigeria 37-State Health Access Map
+              Nigeria 37-State Health Access Map
             </h2>
             <p className="text-xs text-[var(--cg-text-muted)]">
-              Official geoBoundaries / GRID3 ADM1 state polygons (36 states + FCT). Hover to compare; click any state for a compact summary, then open its State Detail.
+              All 36 states + FCT on one clean choropleth, with no facility pins. Choose one metric layer to colour the map, and pick a state from the list or by clicking it on the map.
             </p>
           </div>
-          <span className="font-mono-data text-[11px] px-2 py-1 border border-[var(--cg-border)] text-[var(--cg-text-muted)] self-start">
+          <span className="font-mono-data text-[11px] px-2 py-1 border border-[var(--cg-border)] text-[var(--cg-text-muted)] self-start whitespace-nowrap">
             {activeMetric.label} ({activeMetric.year})
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select map metric">
-          {METRICS.map((m) => {
-            const active = metric === m.key;
-            return (
-              <button
-                key={m.key}
-                type="button"
-                onClick={() => setMetric(m.key)}
-                className={`min-h-[44px] px-3 py-1.5 text-xs font-medium rounded-[2px] border transition-colors ${
-                  active
-                    ? "bg-[var(--cg-accent)] text-white dark:text-[#161616] border-[var(--cg-accent)] font-semibold"
-                    : "bg-[var(--cg-surface)] text-[var(--cg-text)] border-[var(--cg-border-strong)] hover:border-[var(--cg-accent)]"
-                }`}
-              >
-                {m.label}{" "}
-                <span className="font-mono-data opacity-80">({m.year})</span>
-              </button>
-            );
-          })}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <label
+              htmlFor="map-metric-layer"
+              className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)] mb-1"
+            >
+              Metric Layer
+            </label>
+            <select
+              id="map-metric-layer"
+              value={metric}
+              onChange={(e) => setMetric(e.target.value as MetricKey)}
+              className="w-full min-h-[44px] px-3 py-2 text-sm rounded-[2px] border border-[var(--cg-border-strong)] bg-[var(--cg-surface)] text-[var(--cg-text)] focus:outline-none focus:border-[var(--cg-accent)]"
+            >
+              {METRICS.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label} ({m.year})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label
+              htmlFor="map-state-select"
+              className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)] mb-1"
+            >
+              State
+            </label>
+            <select
+              id="map-state-select"
+              value={selectedState ? selectedState.state_code : ""}
+              onChange={(e) => setSelectedCode(e.target.value)}
+              className="w-full min-h-[44px] px-3 py-2 text-sm rounded-[2px] border border-[var(--cg-border-strong)] bg-[var(--cg-surface)] text-[var(--cg-text)] focus:outline-none focus:border-[var(--cg-accent)]"
+            >
+              {[...states]
+                .sort((a, b) => a.state.localeCompare(b.state))
+                .map((st) => (
+                  <option key={st.state_code} value={st.state_code}>
+                    {st.state}
+                  </option>
+                ))}
+            </select>
+          </div>
         </div>
       </section>
 
@@ -287,7 +324,7 @@ export function AccessMap({
           {mapError ? (
             <div className="p-10 text-center text-sm text-[var(--cg-text)]">{mapError}</div>
           ) : (
-            <div ref={mapContainerRef} className="w-full h-[420px] sm:h-[520px] z-0 !bg-[var(--cg-surface-alt)]" />
+            <div ref={mapContainerRef} className="w-full h-[380px] sm:h-[520px] z-0 !bg-[var(--cg-surface-alt)]" />
           )}
 
           {/* Legend */}
@@ -403,7 +440,7 @@ export function AccessMap({
                     LGAs in {selectedState.state} ({stateLgas.length})
                   </h4>
                   <span className="text-[11px] text-[var(--cg-text-muted)]">
-                    WHO RDHUB 2026 counts
+                    FMOH NHFR base + WHO RDHUB, 2026
                   </span>
                 </div>
                 <div className="max-h-[210px] overflow-y-auto border border-[var(--cg-border)] rounded-[2px]">
