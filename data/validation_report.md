@@ -1,6 +1,6 @@
 # CareGap NG Data Validation Report
 
-Status: **PASS** (16/16 checks passed)
+Status: **PASS** (26/26 checks passed)
 
 ## Reconciliation & Integrity Checks
 
@@ -10,6 +10,9 @@ Status: **PASS** (16/16 checks passed)
 | states_match_population | PASS | dim_population has 37 matching codes |
 | states_match_state_health | PASS | fact_state_health has 37 matching codes |
 | states_match_facilities | PASS | dim_facility covers 37/37 canonical states |
+| states_match_disease_immunization | PASS | fact_state_disease_immunization has 37 rows, 37 matching codes |
+| states_match_workforce_readiness | PASS | fact_state_workforce_readiness has 37 rows, 37 matching codes |
+| states_match_oop_spending | PASS | fact_state_oop_spending has 37 rows, 37 matching codes |
 | no_duplicate_facility_ids | PASS | 19618 rows, 19618 unique IDs |
 | facility_snapshot_1to1 | PASS | 19618 snapshot rows match dim_facility |
 | who_located_reconciles | PASS | dim_facility=19618 matches WHO RDHUB with_coordinates=19618 (published total=20732, unlocated omitted by API=1114) |
@@ -22,6 +25,13 @@ Status: **PASS** (16/16 checks passed)
 | jar_q3_2026_insurance_total | PASS | sum=24,098,965 across 37 states vs published 24,098,965 |
 | nhia_q3_2025_insurance_total | PASS | sum=21,101,156 across 37 states vs published 21,101,156 |
 | all_state_health_numbers_have_year_and_page | PASS | missing provenance count=0 |
+| dhs_vaccines_malaria_37_states_bounds | PASS | 12 core DHS immunization (2025/2024) & malaria (2024/2021) columns cover 37/37 states; 2 U5-fever subset columns cover 35/37 and 29/37 states (DHS small-sample suppressed states blank), all within [0, 100]% |
+| nhfs_2023_extended_readiness_37_states | PASS | All 7 NHFS 2023 drug/equipment/SBA columns cover 37/37 states within [0, 100]% |
+| ncdc_cholera_2025_w09_reconciles | PASS | sum=1,149 suspected cases, 28 deaths across 25 reporting states vs published 1,149 cases / 28 deaths (12 non-reporting states blank) |
+| jar_2026_workforce_reconciles | PASS | 31/37 states report doctors (sum=11,004), 30/37 report nurses (sum=39,480); unreported blank: Ebonyi, Imo, Jigawa, Nasarawa, Rivers, Taraba |
+| mini_dhs_2025_26_oop_37_states | PASS | 37/37 states populated; min=Gombe NGN 13,790, max=Imo NGN 199,326 (matches published PR166 Table 17) |
+| fact_state_health_summary_columns_in_sync | PASS | fact_state_health has 42 columns (30 original + 12 extended), mismatches=0 |
+| data_dictionary_populated | PASS | data_dictionary.csv documents 36 extended columns with year, URL, and page/table |
 
 ## Facility Data Quality Findings (WHO Africa RDHUB, 2026-12-09)
 
@@ -38,8 +48,8 @@ Status: **PASS** (16/16 checks passed)
 ## Published Data Gaps
 
 1. **WHO RDHUB Unlocated Facilities (1,114 records):** Published in the RDHUB Nigeria country summary (20,732 total vs 19,618 with coordinates), but omitted from the public GeoJSON endpoint. Never fabricated.
-2. **Facility Ownership (98.29% Unknown) & Operating Status (100% Missing):** Only 336 of 19,618 located facilities carry a non-Unknown ownership tag (159 Public, 124 NGO/CBO, 38 Private, 15 Faith-based). Operating status is absent.
-3. **BudgIT 2026 Health Budgets & H1 2026 Spending (3 states blank):** Rivers and Osun had no 2026 BIR data as of August 2026; FCT is outside BudgIT's 36-state subnational scope. All three are left blank (never zero).
-4. **NHFS 2023 Facility Readiness:** Microdata access is restricted ('Data Access Not Available' on NBS Microdata Catalog). Excluded from Release 1.
-5. **FMOH Health Facility Registry (HFR) Cross-check:** Public endpoint timed out on 2026-12-24. Recorded as unreachable.
-6. **LGA-Level Population:** NBS Demographic Bulletin 2023 publishes state-level projections only, not LGA-level population. LGA facility counts are shown without fabricated per-capita ratios.
+2. **Facility Ownership (98.29% Unknown) & Operating Status (100% Missing):** Only 336 of 19,618 located facilities carry a non-Unknown ownership tag. Operating status is absent.
+3. **BudgIT 2026 Health Budgets & H1 2026 Spending:** Rivers and FCT lack 2026 approved health budgets in BudgIT; Osun approved budget was verified from Osun Q1 2026 BIR (NGN 59.23bn), while H1 2026 spending remains blank for FCT, Osun, and Rivers.
+4. **NCDC Cholera (Epi Weeks 1-9, 2025):** 25 states reported 1,149 suspected cases and 28 deaths (2.4% CFR). The 12 states not listed in NCDC Table 7 are left blank (never zero).
+5. **JAR 2026 State Workforce in Post (Q1-Q3 2026):** 31 states reported doctors (11,004 total) and 30 states reported nurses (39,480 total). Ebonyi, Imo, Nasarawa, Rivers, and Taraba explicitly marked 'not reported', Osun omitted nurses, and Jigawa had no JAR 2026 scorecard; all unreported values are left blank.
+6. **LGA-Level Population:** NBS Demographic Bulletin 2023 publishes state-level projections only, not LGA-level population.

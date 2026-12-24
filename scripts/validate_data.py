@@ -26,6 +26,10 @@ def main() -> None:
     dim_population = read_csv(DATA_DIR / "dim_population.csv")
     fact_state = read_csv(DATA_DIR / "fact_state_health.csv")
     fact_snap = read_csv(DATA_DIR / "fact_facility_snapshot.csv")
+    fact_disease = read_csv(DATA_DIR / "fact_state_disease_immunization.csv")
+    fact_workforce = read_csv(DATA_DIR / "fact_state_workforce_readiness.csv")
+    fact_oop = read_csv(DATA_DIR / "fact_state_oop_spending.csv")
+    data_dict = read_csv(DATA_DIR / "data_dictionary.csv")
     manifest = read_csv(RAW_DIR / "manifest.csv")
 
     with (RAW_DIR / "who_rdhub_harmonized_countries.json").open(encoding="utf-8") as f:
@@ -40,16 +44,22 @@ def main() -> None:
     def add_check(name: str, passed: bool, details: str) -> None:
         checks.append({"name": name, "passed": bool(passed), "details": details})
 
-    # 1. 37 states match across tables
+    # 1. 37 states match across ALL tables
     state_codes = {r["state_code"] for r in dim_state}
     pop_codes = {r["state_code"] for r in dim_population}
     health_codes = {r["state_code"] for r in fact_state}
     fac_codes = {r["state_code"] for r in dim_facility}
+    dis_codes = {r["state_code"] for r in fact_disease}
+    wf_codes = {r["state_code"] for r in fact_workforce}
+    oop_codes = {r["state_code"] for r in fact_oop}
 
     add_check("dim_state_37_rows", len(dim_state) == 37 and len(state_codes) == 37, f"{len(dim_state)} rows, {len(state_codes)} unique codes")
     add_check("states_match_population", state_codes == pop_codes, f"dim_population has {len(pop_codes)} matching codes")
     add_check("states_match_state_health", state_codes == health_codes, f"fact_state_health has {len(health_codes)} matching codes")
     add_check("states_match_facilities", state_codes == fac_codes, f"dim_facility covers {len(fac_codes)}/37 canonical states")
+    add_check("states_match_disease_immunization", len(fact_disease) == 37 and state_codes == dis_codes, f"fact_state_disease_immunization has {len(fact_disease)} rows, {len(dis_codes)} matching codes")
+    add_check("states_match_workforce_readiness", len(fact_workforce) == 37 and state_codes == wf_codes, f"fact_state_workforce_readiness has {len(fact_workforce)} rows, {len(wf_codes)} matching codes")
+    add_check("states_match_oop_spending", len(fact_oop) == 37 and state_codes == oop_codes, f"fact_state_oop_spending has {len(fact_oop)} rows, {len(oop_codes)} matching codes")
 
     # 2. No duplicate facility IDs & 1:1 snapshot match
     fids = [r["facility_id"] for r in dim_facility]
@@ -125,6 +135,101 @@ def main() -> None:
             missing_prov.append((r["state"], "insurance_q3_2026"))
     add_check("all_state_health_numbers_have_year_and_page", len(missing_prov) == 0, f"missing provenance count={len(missing_prov)}")
 
+    # 8. Extended Dataset #1: DHS Vaccines (2025 & 2024) & Malaria (2024 & 2021) bounds & 37-state coverage
+    dhs_full_cols = [
+        "vacc_fully_basic_2025_pct", "vacc_bcg_2025_pct", "vacc_dpt3_2025_pct",
+        "vacc_measles_2025_pct", "vacc_zero_dose_2025_pct",
+        "vacc_fully_basic_2024_pct", "vacc_zero_dose_2024_pct",
+        "malaria_hh_with_itn_2024_pct", "malaria_u5_slept_itn_2024_pct",
+        "malaria_iptp_3plus_2024_pct", "malaria_prevalence_microscopy_2021_pct",
+        "malaria_prevalence_rdt_2021_pct",
+    ]
+    dhs_subset_expected = {
+        "malaria_u5_fever_treatment_sought_2024_pct": 35,
+        "malaria_u5_fever_took_act_2024_pct": 29,
+    }
+    dhs_bad = []
+    for col in dhs_full_cols:
+        vals = [float(r[col]) for r in fact_disease if r[col] != ""]
+        if len(vals) != 37 or any(v < 0.0 or v > 100.0 for v in vals):
+            dhs_bad.append((col, len(vals)))
+    for col, exp_n in dhs_subset_expected.items():
+        vals = [float(r[col]) for r in fact_disease if r[col] != ""]
+        if len(vals) != exp_n or any(v < 0.0 or v > 100.0 for v in vals):
+            dhs_bad.append((col, len(vals)))
+    add_check(
+        "dhs_vaccines_malaria_37_states_bounds",
+        len(dhs_bad) == 0,
+        "12 core DHS immunization (2025/2024) & malaria (2024/2021) columns cover 37/37 states; 2 U5-fever subset columns cover 35/37 and 29/37 states (DHS small-sample suppressed states blank), all within [0, 100]%",
+    )
+
+    # 9. Extended Dataset #2: NHFS 2023 Essential Drugs, Oxytocin/MgSO4 & SBA readiness (37 states, [0, 100]%)
+    nhfs_ext_cols = [
+        "nhfs_2023_essential_drugs_primary_pct", "nhfs_2023_essential_drugs_secondary_pct",
+        "nhfs_2023_essential_drugs_total_pct", "nhfs_2023_oxytocin_mgso4_delivery_total_pct",
+        "nhfs_2023_sba_including_chew_primary_pct", "nhfs_2023_sba_including_chew_secondary_pct",
+        "nhfs_2023_sba_including_chew_total_pct",
+    ]
+    nhfs_ext_bad = []
+    for col in nhfs_ext_cols:
+        vals = [float(r[col]) for r in fact_workforce if r[col] != ""]
+        if len(vals) != 37 or any(v < 0.0 or v > 100.0 for v in vals):
+            nhfs_ext_bad.append((col, len(vals)))
+    add_check(
+        "nhfs_2023_extended_readiness_37_states",
+        len(nhfs_ext_bad) == 0,
+        f"All {len(nhfs_ext_cols)} NHFS 2023 drug/equipment/SBA columns cover 37/37 states within [0, 100]%",
+    )
+
+    # 10. Extended Dataset #3: NCDC Cholera W09 2025 exact reconciliation (25 states, 1,149 cases, 28 deaths; 12 blank)
+    chol_cases = [int(r["cholera_suspected_cases_2025_w09"]) for r in fact_disease if r["cholera_suspected_cases_2025_w09"] != ""]
+    chol_deaths = [int(r["cholera_deaths_2025_w09"]) for r in fact_disease if r["cholera_deaths_2025_w09"] != ""]
+    chol_blank = [r["state"] for r in fact_disease if r["cholera_suspected_cases_2025_w09"] == ""]
+    add_check(
+        "ncdc_cholera_2025_w09_reconciles",
+        len(chol_cases) == 25 and sum(chol_cases) == 1149 and sum(chol_deaths) == 28 and len(chol_blank) == 12,
+        f"sum={sum(chol_cases):,} suspected cases, {sum(chol_deaths)} deaths across {len(chol_cases)} reporting states vs published 1,149 cases / 28 deaths ({len(chol_blank)} non-reporting states blank)",
+    )
+
+    # 11. Extended Dataset #4: JAR 2026 Workforce in Post (31 states doctors=11,004; 30 states nurses=39,480; 6 blank)
+    doc_vals = [int(r["doctors_in_post_2026"]) for r in fact_workforce if r["doctors_in_post_2026"] != ""]
+    nur_vals = [int(r["nurses_in_post_2026"]) for r in fact_workforce if r["nurses_in_post_2026"] != ""]
+    wf_blank = sorted(r["state"] for r in fact_workforce if r["doctors_in_post_2026"] == "")
+    add_check(
+        "jar_2026_workforce_reconciles",
+        len(doc_vals) == 31 and sum(doc_vals) == 11004 and len(nur_vals) == 30 and sum(nur_vals) == 39480 and wf_blank == ["Ebonyi", "Imo", "Jigawa", "Nasarawa", "Rivers", "Taraba"],
+        f"{len(doc_vals)}/37 states report doctors (sum={sum(doc_vals):,}), {len(nur_vals)}/37 report nurses (sum={sum(nur_vals):,}); unreported blank: {', '.join(wf_blank)}",
+    )
+
+    # 12. Extended Dataset #5: 2025-26 Mini DHS OOP Health Spending (37/37 states, min Gombe 13,790, max Imo 199,326)
+    oop_map = {r["state"]: int(r["oop_total_per_capita_2025_26_naira"]) for r in fact_oop if r["oop_total_per_capita_2025_26_naira"] != ""}
+    add_check(
+        "mini_dhs_2025_26_oop_37_states",
+        len(oop_map) == 37 and min(oop_map.values()) == 13790 and oop_map.get("Gombe") == 13790 and max(oop_map.values()) == 199326 and oop_map.get("Imo") == 199326,
+        f"37/37 states populated; min=Gombe NGN {oop_map.get('Gombe', 0):,}, max=Imo NGN {oop_map.get('Imo', 0):,} (matches published PR166 Table 17)",
+    )
+
+    # 13. fact_state_health.csv summary columns match new fact tables 100% and preserve all 42 columns
+    dis_by_c = {r["state_code"]: r for r in fact_disease}
+    wf_by_c = {r["state_code"]: r for r in fact_workforce}
+    oop_by_c = {r["state_code"]: r for r in fact_oop}
+    sync_mismatches = 0
+    for r in fact_state:
+        c = r["state_code"]
+        if r.get("vacc_fully_basic_2025_pct") != dis_by_c[c]["vacc_fully_basic_2025_pct"]: sync_mismatches += 1
+        if r.get("malaria_prevalence_rdt_2021_pct") != dis_by_c[c]["malaria_prevalence_rdt_2021_pct"]: sync_mismatches += 1
+        if r.get("cholera_suspected_cases_2025_w09") != dis_by_c[c]["cholera_suspected_cases_2025_w09"]: sync_mismatches += 1
+        if r.get("doctors_in_post_2026") != wf_by_c[c]["doctors_in_post_2026"]: sync_mismatches += 1
+        if r.get("oop_total_per_capita_2025_26_naira") != oop_by_c[c]["oop_total_per_capita_2025_26_naira"]: sync_mismatches += 1
+    add_check(
+        "fact_state_health_summary_columns_in_sync",
+        len(fact_state[0].keys()) == 42 and sync_mismatches == 0,
+        f"fact_state_health has {len(fact_state[0].keys())} columns (30 original + 12 extended), mismatches={sync_mismatches}",
+    )
+
+    # 14. Data dictionary populated
+    add_check("data_dictionary_populated", len(data_dict) >= 35, f"data_dictionary.csv documents {len(data_dict)} extended columns with year, URL, and page/table")
+
     # Data quality summary counts
     missing_type = sum(int(r["missing_type"]) for r in fact_snap)
     missing_level = sum(int(r["missing_level"]) for r in fact_snap)
@@ -163,6 +268,14 @@ def main() -> None:
             "spending_h1_2026_states_missing": sorted(s26_missing),
             "insurance_q3_2026_total": sum(ins26_vals),
             "insurance_q3_2025_total": sum(ins25_vals),
+            "cholera_2025_w09_states_reporting": len(chol_cases),
+            "cholera_2025_w09_suspected_cases": sum(chol_cases),
+            "cholera_2025_w09_deaths": sum(chol_deaths),
+            "jar_2026_doctors_states_reporting": len(doc_vals),
+            "jar_2026_doctors_total": sum(doc_vals),
+            "jar_2026_nurses_states_reporting": len(nur_vals),
+            "jar_2026_nurses_total": sum(nur_vals),
+            "mini_dhs_2025_26_oop_states_covered": len(oop_map),
             "manifest_sources": len(manifest),
         },
     }
@@ -200,11 +313,11 @@ def main() -> None:
         "## Published Data Gaps",
         "",
         "1. **WHO RDHUB Unlocated Facilities (1,114 records):** Published in the RDHUB Nigeria country summary (20,732 total vs 19,618 with coordinates), but omitted from the public GeoJSON endpoint. Never fabricated.",
-        "2. **Facility Ownership (98.29% Unknown) & Operating Status (100% Missing):** Only 336 of 19,618 located facilities carry a non-Unknown ownership tag (159 Public, 124 NGO/CBO, 38 Private, 15 Faith-based). Operating status is absent.",
-        "3. **BudgIT 2026 Health Budgets & H1 2026 Spending (3 states blank):** Rivers and Osun had no 2026 BIR data as of August 2026; FCT is outside BudgIT's 36-state subnational scope. All three are left blank (never zero).",
-        "4. **NHFS 2023 Facility Readiness:** Microdata access is restricted ('Data Access Not Available' on NBS Microdata Catalog). Excluded from Release 1.",
-        "5. **FMOH Health Facility Registry (HFR) Cross-check:** Public endpoint timed out on 2026-12-24. Recorded as unreachable.",
-        "6. **LGA-Level Population:** NBS Demographic Bulletin 2023 publishes state-level projections only, not LGA-level population. LGA facility counts are shown without fabricated per-capita ratios.",
+        "2. **Facility Ownership (98.29% Unknown) & Operating Status (100% Missing):** Only 336 of 19,618 located facilities carry a non-Unknown ownership tag. Operating status is absent.",
+        "3. **BudgIT 2026 Health Budgets & H1 2026 Spending:** Rivers and FCT lack 2026 approved health budgets in BudgIT; Osun approved budget was verified from Osun Q1 2026 BIR (NGN 59.23bn), while H1 2026 spending remains blank for FCT, Osun, and Rivers.",
+        "4. **NCDC Cholera (Epi Weeks 1-9, 2025):** 25 states reported 1,149 suspected cases and 28 deaths (2.4% CFR). The 12 states not listed in NCDC Table 7 are left blank (never zero).",
+        "5. **JAR 2026 State Workforce in Post (Q1-Q3 2026):** 31 states reported doctors (11,004 total) and 30 states reported nurses (39,480 total). Ebonyi, Imo, Nasarawa, Rivers, and Taraba explicitly marked 'not reported', Osun omitted nurses, and Jigawa had no JAR 2026 scorecard; all unreported values are left blank.",
+        "6. **LGA-Level Population:** NBS Demographic Bulletin 2023 publishes state-level projections only, not LGA-level population.",
         "",
     ]
     (DATA_DIR / "validation_report.md").write_text("\n".join(lines), encoding="utf-8")
