@@ -51,6 +51,9 @@ def main() -> None:
     add_check("states_match_state_health", state_codes == health_codes, f"fact_state_health has {len(health_codes)} matching codes")
     add_check("states_match_facilities", state_codes == fac_codes, f"dim_facility covers {len(fac_codes)}/37 canonical states")
 
+    lga_ids = [r["lga_id"] for r in dim_lga]
+    add_check("lga_ids_unique", len(lga_ids) == len(set(lga_ids)) and all(lga_ids), f"{len(lga_ids)} LGA rows, {len(set(lga_ids))} unique state-scoped LGA IDs")
+
     # 2. No duplicate facility IDs & 1:1 snapshot match
     fids = [r["facility_id"] for r in dim_facility]
     snap_fids = [r["facility_id"] for r in fact_snap]
@@ -133,7 +136,7 @@ def main() -> None:
         "checks": checks,
         "counts": {
             "states": len(dim_state),
-            "lgas_in_facility_source": len(dim_lga),
+            "lgas_in_facility_source": len(set(lga_ids)),
             "who_published_total_facilities": who_headline_total,
             "who_published_located_facilities": who_headline_located,
             "who_published_unlocated_facilities": who_headline_unlocated,
@@ -187,7 +190,7 @@ def main() -> None:
         f"- Missing operating status: **{missing_status:,}** (100.00% — field not published in WHO RDHUB Nigeria export)",
         f"- Missing facility type: **{missing_type:,}** ({missing_type/len(dim_facility)*100:.2f}%)",
         f"- Missing facility level: **{missing_level:,}** ({missing_level/len(dim_facility)*100:.3f}%)",
-        f"- LGAs represented in facility list: **{len(dim_lga):,}**",
+        f"- LGAs represented in facility list: **{len(set(lga_ids)):,}** (unique state-scoped LGA IDs)",
         "",
         "## Published Data Gaps",
         "",

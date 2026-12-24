@@ -187,11 +187,15 @@ def sha256_file(path: Path) -> str:
 
 def write_csv(path: Path, fieldnames: list[str], rows: list[dict[str, Any]]) -> None:
     with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         for r in rows:
             clean = {k: ("" if r.get(k) is None else r.get(k)) for k in fieldnames}
             w.writerow(clean)
+
+
+def canonical_lga_id(state_code: str, lga: str) -> str:
+    return f"{state_code}-{re.sub(r'[^A-Z0-9]+', '_', lga.upper()).strip('_')}"
 
 
 def build_manifest() -> None:
@@ -276,12 +280,21 @@ def build_manifest() -> None:
             "status": "restricted_unavailable",
             "notes": "NBS Microdata Catalog returns 'Data Access Not Available' for microdata; no public state readiness table. Facility readiness excluded from Release 1.",
         },
+        {
+            "source_name": "GeoBoundaries NGA ADM1 State Boundaries (GRID3 source)",
+            "file_name": "web/public/data/nga_states.geojson",
+            "source_url": "https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NGA/ADM1/geoBoundaries-NGA-ADM1_simplified.geojson",
+            "download_date": "2026-12-24",
+            "status": "downloaded",
+            "notes": "37 ADM1 polygons (36 states + FCT), simplified GeoJSON. Stored at web/public/data/nga_states.geojson. Source: GRID3, CC BY 4.0.",
+        },
     ]
 
     rows = []
     for e in entries:
         fn = e["file_name"]
-        sha = sha256_file(RAW_DIR / fn) if fn and (RAW_DIR / fn).exists() else ""
+        source_path = (ROOT / fn) if fn.startswith("web/") else (RAW_DIR / fn)
+        sha = sha256_file(source_path) if fn and source_path.exists() else ""
         rows.append({
             "source_name": e["source_name"],
             "file_name": fn,
@@ -516,10 +529,12 @@ def build_facilities() -> None:
         state_code = STATE_TO_CODE[state]
         lga = str(p.get("ADMIN_2") or "").strip()
         lga_pcode = str(p.get("ADMIN_2_PCODE") or "").strip()
-        lga_id = lga_pcode if lga_pcode else f"{state_code}-{re.sub(r'[^A-Z0-9]+', '_', lga.upper()).strip('_')}"
+        # WHO RDHUB reuses three LGA pcodes across two states each; build a
+        # state-scoped key so Ijero, Chikun and Shinkafi stay separate.
+        lga_id = canonical_lga_id(state_code, lga) if lga else ""
 
         if lga:
-            lga_seen[(state_code, lga_id)] = {
+            lga_seen[(state_code, lga)] = {
                 "lga_id": lga_id,
                 "lga": lga,
                 "state_code": state_code,
@@ -604,7 +619,22 @@ def build_facilities() -> None:
     print(f"Built facilities: {len(dim_fac_rows)} rows, {len(lga_rows)} LGAs")
 
 
+def ensure_raw_inputs() -> None:
+    required = [
+        "who_rdhub_harmonized_NGA.geojson",
+        "Demographic_Bulletin_2023_Datasheet.xlsx",
+        "BudgIT_Subnational_Health_Expenditure_Report_2026.pdf",
+        "JAR_2026_Report.pdf",
+    ]
+    missing = [fn for fn in required if not (RAW_DIR / fn).exists()]
+    if missing:
+        raise SystemExit(
+            "Missing raw inputs: " + ", ".join(missing) + ". Run python3 scripts/download_raw.py first."
+        )
+
+
 def main() -> None:
+    ensure_raw_inputs()
     build_manifest()
     build_dim_state()
     pop_map = build_dim_population()
