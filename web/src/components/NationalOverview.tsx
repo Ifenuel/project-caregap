@@ -79,6 +79,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
     const prim = filteredStates.reduce((s, r) => s + r.facilities_primary, 0);
     const ins26 = filteredStates.reduce((s, r) => s + (r.insurance_enrolled_q3_2026 ?? 0), 0);
     const bStates = filteredStates.filter((r) => r.approved_budget_2026_naira !== null);
+    const bMissing = filteredStates.filter((r) => r.approved_budget_2026_naira === null).map((r) => r.state);
     const bTotal = bStates.reduce((s, r) => s + (r.approved_budget_2026_naira ?? 0), 0);
     const bPop = bStates.reduce((s, r) => s + r.population_2023, 0);
 
@@ -108,6 +109,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
       insPct: pop > 0 ? (ins26 / pop) * 100 : null,
       uninsured: Math.max(0, pop - ins26),
       bStatesCount: bStates.length,
+      bMissing,
       bTotal,
       bPerPerson: bPop > 0 ? bTotal / bPop : null,
       sStatesCount: sStates.length,
@@ -283,7 +285,8 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
             <span className="font-mono-data text-[var(--cg-text)]">
               {fmtNairaPerPerson(kpis.bPerPerson)}
             </span>
-            /person across {kpis.bStatesCount} reporting states (blank: Rivers, FCT)
+            /person across {kpis.bStatesCount} reporting states
+            {kpis.bMissing.length > 0 ? ` (blank: ${kpis.bMissing.join(", ")})` : ""}
           </p>
         </div>
 
