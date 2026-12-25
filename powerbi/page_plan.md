@@ -42,3 +42,25 @@ Four-page analytical report built on the CareGap NG star schema (`dim_state`, `d
     - Rivers, Osun (no 2026 BIR as of Aug 2026) and FCT (outside BudgIT 36-state scope) left blank.
     - NHFS 2023 facility readiness excluded due to restricted NBS microdata access.
     - **Rule:** Facility presence is not quality, staffing, equipment, or readiness.
+
+
+## Page 5: Diseases, Nutrition and Medicines
+- **Tables:** `fact_state_diseases_drugs` joined to `dim_state`, plus `fact_state_workforce_readiness` and `fact_state_health` for the existing readiness indicators.
+- **KPI Strip (6 Cards):**
+  1. People living with HIV, 2025: 1,985,284
+  2. New HIV infections, 2025: 63,569 (state rows; report national row prints 63,589)
+  3. Confirmed measles cases, Jan-Oct 2026: 8,000 of 11,506 suspected
+  4. Confirmed Lassa fever cases, Epi Week 50 2026: 1,294 with 288 deaths (22.3% CFR)
+  5. Children stunted, 2025-26 Mini DHS: 40.7%
+  6. Facilities with a working bag and mask, NHFS 2025: 24.3%
+- **Visuals:**
+  - Horizontal bar: top 10 states by people living with HIV, 2025, with new infections in tooltip.
+  - Horizontal bar: top 10 states by confirmed measles cases, Jan-Oct 2026.
+  - Horizontal bar: top 10 states by confirmed Lassa fever cases, Epi Week 50 2026, with deaths in tooltip.
+  - Horizontal bar: top 10 states by child stunting, 2025-26 Mini DHS.
+  - Horizontal bar: top 10 states by under-five mortality per 1,000 live births, 2024 NDHS, with neonatal mortality in tooltip.
+  - Horizontal bar: national share of facilities with oxytocin (40.4%), essential drugs (37.4%), magnesium sulphate (29.9%), basic delivery equipment (28.0%), LLIN or voucher (26.5%), and working bag and mask (24.3%), NHFS 2025.
+- **Data completeness visual:** a matrix or bar list of the 25 indicators checked across 37 states. Show coverage counts (X of 37 states) and the names of states not published for approved 2026 budget (FCT, Rivers), H1 2026 spending (FCT, Osun, Rivers), and doctors in post 2026 (Ebonyi, Imo, Jigawa, Nasarawa, Rivers, Taraba). The other 21 indicators are published for all 37 states.
+- **State lookup:** a single-select State slicer with cards for HIV, measles, Lassa fever, stunting, wasting, under-five and neonatal mortality, magnesium sulphate, bag and mask, basic delivery equipment, LLIN or voucher, essential drugs and oxytocin. Each card title states its year.
+- **Slicers:** State, geopolitical zone.
+- **Rule:** keep blank official values as BLANK(), never 0. Lassa figures of 0 mean NCDC reported no confirmed case in that state in 2026.

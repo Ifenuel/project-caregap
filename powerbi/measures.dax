@@ -141,3 +141,61 @@ IF(NOT ISBLANK(Spend) && ReportingPop > 0, DIVIDE(Spend, ReportingPop), BLANK())
 
 H1 2026 Budget Execution Share =
 DIVIDE([H1 2026 Health Spending (Naira)], [Approved Health Budget 2026 (Naira)])
+
+
+// --- 4. Diseases, Nutrition and Medicines (fact_state_diseases_drugs) --------
+
+People Living with HIV (2025) =
+IF(COUNT(fact_state_diseases_drugs[hiv_plhiv_2025]) > 0, SUM(fact_state_diseases_drugs[hiv_plhiv_2025]), BLANK())
+
+New HIV Infections (2025) =
+IF(COUNT(fact_state_diseases_drugs[hiv_new_infections_2025]) > 0, SUM(fact_state_diseases_drugs[hiv_new_infections_2025]), BLANK())
+
+Measles Confirmed Cases (Jan-Oct 2026) =
+IF(COUNT(fact_state_diseases_drugs[measles_confirmed_2026_oct]) > 0, SUM(fact_state_diseases_drugs[measles_confirmed_2026_oct]), BLANK())
+
+Measles Suspected Cases (Jan-Oct 2026) =
+IF(COUNT(fact_state_diseases_drugs[measles_suspected_2026_oct]) > 0, SUM(fact_state_diseases_drugs[measles_suspected_2026_oct]), BLANK())
+
+Lassa Confirmed Cases (Epi Week 50 2026) =
+IF(COUNT(fact_state_diseases_drugs[lassa_confirmed_2026_w50]) > 0, SUM(fact_state_diseases_drugs[lassa_confirmed_2026_w50]), BLANK())
+
+Lassa Deaths (Epi Week 50 2026) =
+IF(COUNT(fact_state_diseases_drugs[lassa_deaths_2026_w50]) > 0, SUM(fact_state_diseases_drugs[lassa_deaths_2026_w50]), BLANK())
+
+Lassa Case Fatality Rate (2026) =
+DIVIDE([Lassa Deaths (Epi Week 50 2026)], [Lassa Confirmed Cases (Epi Week 50 2026)])
+
+Children Stunted (2025-26 Mini DHS) =
+AVERAGE(fact_state_diseases_drugs[stunting_2025_pct])
+
+Children Wasted (2025-26 Mini DHS) =
+AVERAGE(fact_state_diseases_drugs[wasting_2025_pct])
+
+Children Overweight (2025-26 Mini DHS) =
+AVERAGE(fact_state_diseases_drugs[overweight_2025_pct])
+
+Under-Five Mortality per 1,000 Live Births (2024 NDHS) =
+AVERAGE(fact_state_diseases_drugs[under5_mortality_2024_per_1000])
+
+Neonatal Mortality per 1,000 Live Births (2024 NDHS) =
+AVERAGE(fact_state_diseases_drugs[neonatal_mortality_2024_per_1000])
+
+Facilities with Magnesium Sulphate, Total (NHFS 2025) =
+AVERAGE(fact_state_diseases_drugs[nhfs_2025_mgso4_total_pct])
+
+Facilities with Working Bag and Mask, Total (NHFS 2025) =
+AVERAGE(fact_state_diseases_drugs[nhfs_2025_bag_mask_total_pct])
+
+Facilities with Basic Delivery Equipment, Total (NHFS 2025) =
+AVERAGE(fact_state_diseases_drugs[nhfs_2025_delivery_equipment_total_pct])
+
+Facilities with LLIN or Voucher, Total (NHFS 2025) =
+AVERAGE(fact_state_diseases_drugs[nhfs_2025_llin_total_pct])
+
+Indicators Published for All 37 States =
+VAR TotalIndicators = 25
+VAR MissingBudget = CALCULATE(COUNTROWS(fact_state_health), ISBLANK(fact_state_health[approved_health_budget_2026_naira]))
+VAR MissingSpending = CALCULATE(COUNTROWS(fact_state_health), ISBLANK(fact_state_health[spending_h1_2026_naira]))
+VAR MissingDoctors = CALCULATE(COUNTROWS(fact_state_workforce_readiness), ISBLANK(fact_state_workforce_readiness[doctors_in_post_2026]))
+RETURN TotalIndicators - (IF(MissingBudget > 0, 1, 0) + IF(MissingSpending > 0, 1, 0) + IF(MissingDoctors > 0, 1, 0))
