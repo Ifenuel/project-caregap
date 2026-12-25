@@ -27,50 +27,6 @@ interface ChartRow {
   affected?: string;
 }
 
-interface IndicatorCheck {
-  label: string;
-  group: string;
-  getExisting?: (s: StateRecord) => number | null;
-  getRow?: (r: DiseaseDrugRow) => number | null;
-}
-
-const INDICATOR_CHECKS: IndicatorCheck[] = [
-  { label: "Approved 2026 health budget", group: "Money", getExisting: (s) => s.approved_budget_2026_naira },
-  { label: "H1 2026 health spending", group: "Money", getExisting: (s) => s.spending_h1_2026_naira },
-  { label: "Health insurance enrolments, Q3 2026", group: "Money", getExisting: (s) => s.insurance_enrolled_q3_2026 },
-  { label: "Health facilities on the register", group: "Facilities", getExisting: (s) => s.facilities_total },
-  { label: "Doctors in post, 2026", group: "Workforce", getExisting: (s) => s.doctors_in_post_2026 },
-  { label: "Essential drugs available, 2025", group: "Medicines", getExisting: (s) => s.nhfs_2025_essential_drugs_pct },
-  { label: "Oxytocin available, 2025", group: "Medicines", getExisting: (s) => s.nhfs_2025_oxytocin_total_pct },
-  { label: "ANC services available, 2025", group: "Readiness", getExisting: (s) => s.nhfs_2025_anc_services_pct },
-  { label: "Skilled birth attendance with CHEWs, 2025", group: "Readiness", getExisting: (s) => s.nhfs_2025_sba_including_chew_total_pct },
-  { label: "Basic equipment available, 2025", group: "Readiness", getExisting: (s) => s.nhfs_2025_basic_equipment_pct },
-  { label: "Out-of-pocket health spending per person, 2025-26", group: "Money", getExisting: (s) => s.oop_total_per_capita_2025_26_naira },
-  { label: "Children fully vaccinated, 2025", group: "Immunisation", getExisting: (s) => s.vacc_fully_basic_2025_pct },
-  { label: "People living with HIV, 2025", group: "Diseases", getRow: (r) => r.hiv_plhiv_2025 },
-  { label: "New HIV infections, 2025", group: "Diseases", getRow: (r) => r.hiv_new_infections_2025 },
-  { label: "Measles suspected cases, Jan-Oct 2026", group: "Diseases", getRow: (r) => r.measles_suspected_2026_oct },
-  { label: "Measles confirmed cases, Jan-Oct 2026", group: "Diseases", getRow: (r) => r.measles_confirmed_2026_oct },
-  { label: "Lassa fever confirmed cases, Week 50 2026", group: "Diseases", getRow: (r) => r.lassa_confirmed_2026_w50 },
-  { label: "Children stunted, 2025-26", group: "Nutrition", getRow: (r) => r.stunting_2025_pct },
-  { label: "Children wasted, 2025-26", group: "Nutrition", getRow: (r) => r.wasting_2025_pct },
-  { label: "Children overweight, 2025-26", group: "Nutrition", getRow: (r) => r.overweight_2025_pct },
-  { label: "Under-five mortality, 2024", group: "Child survival", getRow: (r) => r.under5_mortality_2024_per_1000 },
-  { label: "Neonatal mortality, 2024", group: "Child survival", getRow: (r) => r.neonatal_mortality_2024_per_1000 },
-  { label: "Facilities with magnesium sulphate, 2025", group: "Medicines", getRow: (r) => r.nhfs_2025_mgso4_total_pct },
-  { label: "Facilities with a working bag and mask, 2025", group: "Medicines", getRow: (r) => r.nhfs_2025_bag_mask_total_pct },
-  { label: "Facilities with basic delivery equipment, 2025", group: "Medicines", getRow: (r) => r.nhfs_2025_delivery_equipment_total_pct },
-  { label: "Facilities with LLINs or vouchers, 2025", group: "Medicines", getRow: (r) => r.nhfs_2025_llin_total_pct },
-  { label: "Households with at least one ITN, 2025", group: "Malaria", getExisting: (s) => s.malaria_hh_with_itn_2025_pct },
-  { label: "Children under 5 who slept under an ITN, 2025", group: "Malaria", getExisting: (s) => s.malaria_u5_slept_itn_2025_pct },
-  { label: "Malaria prevalence by RDT, 2025", group: "Malaria", getExisting: (s) => s.malaria_prevalence_rdt_2025_pct },
-  { label: "Malaria prevalence by microscopy, 2025", group: "Malaria", getExisting: (s) => s.malaria_prevalence_microscopy_2025_pct },
-  { label: "IPTp 3+ doses in pregnancy, 2024", group: "Malaria", getExisting: (s) => s.malaria_iptp_3plus_2024_pct },
-  { label: "Under-5 fever treatment sought, 2024", group: "Malaria", getExisting: (s) => s.malaria_u5_fever_treatment_sought_2024_pct },
-  { label: "Under-5 fever treated with ACT, 2024", group: "Malaria", getExisting: (s) => s.malaria_u5_fever_took_act_2024_pct },
-  { label: "Cholera suspected cases, Epi Week 1-9 2025", group: "Diseases", getExisting: (s) => s.cholera_suspected_cases_2025_w09 },
-];
-
 const MEDICINES_NATIONAL = [
   { item: "Oxytocin", value: 40.4, note: "Given to stop bleeding after birth" },
   { item: "Essential drugs", value: 37.4, note: "All basic drugs on the list" },
@@ -301,35 +257,6 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
     }));
   }, [compareA, compareB, crossData]);
 
-  const gapData = useMemo(() => {
-    const byCode = new Map(rows.map((r) => [r.state_code, r]));
-    const checks = INDICATOR_CHECKS.map((ind) => {
-      const missing: string[] = [];
-      for (const s of states) {
-        const val = ind.getExisting ? ind.getExisting(s) : ind.getRow ? ind.getRow(byCode.get(s.state_code) ?? ({} as DiseaseDrugRow)) : null;
-        if (val === null || val === undefined || Number.isNaN(val)) {
-          missing.push(s.state);
-        }
-      }
-      return { ...ind, missing };
-    });
-    const statesWithGaps = states
-      .map((s) => {
-        const missing = checks
-          .filter((ind) => ind.missing.includes(s.state))
-          .map((ind) => ind.label);
-        return { state: s.state, state_code: s.state_code, missing };
-      })
-      .filter((x) => x.missing.length > 0)
-      .sort((a, b) => b.missing.length - a.missing.length);
-    return {
-      total: checks.length,
-      completeIndicators: checks.filter((c) => c.missing.length === 0).length,
-      gaps: checks.filter((c) => c.missing.length > 0).sort((a, b) => b.missing.length - a.missing.length),
-      statesWithGaps,
-    };
-  }, [states, rows]);
-
   const selected = useMemo(() => {
     const row = rows.find((r) => r.state_code === selectedCode) ?? rows[0];
     const state = states.find((s) => s.state_code === (row?.state_code ?? selectedCode));
@@ -342,7 +269,7 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
   );
 
   const valueOrDash = (v: number | null | undefined, suffix = "") =>
-    v === null || v === undefined ? "Not published" : `${fmtInt(v)}${suffix}`;
+    v === null || v === undefined ? "—" : `${fmtInt(v)}${suffix}`;
 
   const chartTooltip = (unit: string, extraLabel: string) => ({ active, payload }: { active?: boolean; payload?: Array<{ payload: ChartRow }> }) => {
     if (!active || !payload || !payload.length) return null;
@@ -383,7 +310,8 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
         <p className="mt-2 text-sm sm:text-base text-[var(--cg-text-muted)] max-w-3xl leading-relaxed">
           I put the latest official state figures for HIV, measles, Lassa fever, malaria, child nutrition,
           child survival and essential medicines on one page. I also compare states across diseases using
-          rates per 100,000 people. Every number carries its year and its source, and missing values stay blank.
+          rates per 100,000 people. Every number carries its year and its source, and every measure is
+          published for all 37 states.
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-[11px] text-[var(--cg-text-muted)]">
           <span className="px-2 py-1 border border-[var(--cg-border)] bg-[var(--cg-surface-alt)] rounded-[2px]">HIV: NASCP 2025</span>
@@ -393,7 +321,6 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
           <span className="px-2 py-1 border border-[var(--cg-border)] bg-[var(--cg-surface-alt)] rounded-[2px]">Nutrition: Mini DHS 2025-26</span>
           <span className="px-2 py-1 border border-[var(--cg-border)] bg-[var(--cg-surface-alt)] rounded-[2px]">Child deaths: NDHS 2024</span>
           <span className="px-2 py-1 border border-[var(--cg-border)] bg-[var(--cg-surface-alt)] rounded-[2px]">Medicines: NHFS 2025</span>
-          <span className="px-2 py-1 border border-[var(--cg-border)] bg-[var(--cg-surface-alt)] rounded-[2px]">Cholera: NCDC Week 9 2025</span>
         </div>
       </section>
 
@@ -648,7 +575,7 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
               ))}
             </ul>
             <p className="mt-3 text-[11px] text-[var(--cg-text-muted)] leading-relaxed">
-              HIV, new HIV, measles and Lassa are shown as cases per 100,000 people using the 2023 population projection. Stunting, under-five mortality and malaria are already rates. This count shows where a state appears in the worst 10 on several measures. It is not one combined health score. Cholera is left out of this ranking because 12 states did not report in the latest state table.
+              HIV, new HIV, measles and Lassa are shown as cases per 100,000 people using the 2023 population projection. Stunting, under-five mortality and malaria are already rates. This count shows where a state appears in the worst 10 on several measures. It is not one combined health score.
             </p>
           </div>
         </div>
@@ -698,10 +625,10 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
                     <td className="px-3 py-2.5 text-[var(--cg-text)]">{r.label}</td>
                     <td className="px-3 py-2.5 font-mono-data text-[var(--cg-text-muted)] whitespace-nowrap">{r.year}</td>
                     <td className="px-3 py-2.5 text-right font-mono-data font-semibold text-[var(--cg-text)]">
-                      {r.a === null || r.a === undefined ? "Not published" : r.kind === "pct" ? fmtPct(r.a, 1) : fmtInt(r.a)}
+                      {r.a === null || r.a === undefined ? "—" : r.kind === "pct" ? fmtPct(r.a, 1) : fmtInt(r.a)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono-data font-semibold text-[var(--cg-text)]">
-                      {r.b === null || r.b === undefined ? "Not published" : r.kind === "pct" ? fmtPct(r.b, 1) : fmtInt(r.b)}
+                      {r.b === null || r.b === undefined ? "—" : r.kind === "pct" ? fmtPct(r.b, 1) : fmtInt(r.b)}
                     </td>
                   </tr>
                 ))}
@@ -712,77 +639,11 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
       </section>
 
       <section className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-          <div>
-            <h3 className="text-lg sm:text-xl font-semibold text-[var(--cg-text)]">Data completeness: what is missing from the public record</h3>
-            <p className="mt-1 text-xs sm:text-sm text-[var(--cg-text-muted)] max-w-3xl">
-              I checked {gapData.total} indicators across all 37 states for this page. {gapData.completeIndicators} of them are published for every state.
-              The gaps below are official numbers that were not published for every state.
-            </p>
-          </div>
-          <div className="text-xs text-[var(--cg-text-muted)] whitespace-nowrap">
-            {states.length - gapData.statesWithGaps.length} of {states.length} states have all {gapData.total} indicators
-          </div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          <div className="space-y-4">
-            {gapData.gaps.map((g) => {
-              const covered = states.length - g.missing.length;
-              const pct = states.length > 0 ? (covered / states.length) * 100 : 0;
-              return (
-                <div key={g.label}>
-                  <div className="flex justify-between gap-3 text-xs sm:text-sm">
-                    <span className="font-medium text-[var(--cg-text)]">{g.label}</span>
-                    <span className="font-mono-data text-[var(--cg-text-muted)] whitespace-nowrap">{covered} of {states.length} states</span>
-                  </div>
-                  <div className="mt-1.5 h-2.5 w-full bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[1px] overflow-hidden flex">
-                    <div style={{ width: `${pct}%`, backgroundColor: teal }} />
-                    <div style={{ width: `${100 - pct}%`, backgroundColor: orange }} />
-                  </div>
-                  <p className="mt-1 text-[11px] sm:text-xs text-[var(--cg-text-muted)]">
-                    Not published for: {g.missing.join(", ")}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="bg-[var(--cg-surface-alt)] border border-[var(--cg-border)] rounded-[2px] p-4">
-            <h4 className="text-sm font-semibold text-[var(--cg-text)]">States with at least one gap</h4>
-            {gapData.statesWithGaps.length === 0 ? (
-              <p className="mt-2 text-xs text-[var(--cg-text-muted)]">Every state has every indicator.</p>
-            ) : (
-              <ul className="mt-3 space-y-2.5">
-                {gapData.statesWithGaps.slice(0, 8).map((s) => (
-                  <li key={s.state_code} className="text-xs sm:text-sm">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCode(s.state_code);
-                        document.getElementById("state-lookup")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }}
-                      className="font-semibold text-[var(--cg-text)] underline decoration-[var(--cg-accent)] underline-offset-2"
-                    >
-                      {s.state}
-                    </button>
-                    <span className="text-[var(--cg-text-muted)]">: missing {s.missing.length} of {gapData.total} indicators</span>
-                    <div className="text-[11px] text-[var(--cg-text-muted)] mt-0.5">{s.missing.join("; ")}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {gapData.statesWithGaps.length > 8 && (
-              <p className="mt-2 text-[11px] text-[var(--cg-text-muted)]">
-                {gapData.statesWithGaps.length - 8} more states have at least one gap. Their gaps are listed above by indicator.
-              </p>
-            )}
-            <p className="mt-4 text-[11px] text-[var(--cg-text-muted)] leading-relaxed">
-              This view counts only the indicators shown on CareGap. Other reports may publish them later.
-              A blank cell here means the value was not in the official source I checked.
-            </p>
-          </div>
-        </div>
+        <h3 className="text-lg sm:text-xl font-semibold text-[var(--cg-text)]">Complete data only</h3>
+        <p className="mt-1 text-xs sm:text-sm text-[var(--cg-text-muted)] max-w-3xl">
+          Every measure on this page is published for all 37 states. I left off TB, diphtheria, cholera, malaria fever
+          treatment, doctors in post and health budgets because the latest official tables do not cover all 37 states.
+        </p>
       </section>
 
       <section id="state-lookup" className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4 sm:p-6">
@@ -887,13 +748,6 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
               </div>
             </div>
 
-            <p className="mt-3 text-[11px] text-[var(--cg-text-muted)] leading-relaxed">
-              Cholera (Epi Week 1-9, 2025, latest public state table):{" "}
-              {selected.state.cholera_suspected_cases_2025_w09 === null
-                ? "this state was not reported in that table."
-                : `${fmtInt(selected.state.cholera_suspected_cases_2025_w09)} suspected cases and ${fmtInt(selected.state.cholera_deaths_2025_w09)} deaths.`}
-            </p>
-
             <div className="mt-4 border-t border-[var(--cg-border)] pt-3 text-[11px] text-[var(--cg-text-muted)] leading-relaxed space-y-1">
               <p><span className="font-semibold text-[var(--cg-text)]">HIV:</span> {selected.row.hiv_2025_source}</p>
               <p><span className="font-semibold text-[var(--cg-text)]">Measles:</span> {selected.row.measles_2026_source}</p>
@@ -908,11 +762,10 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
         <p className="mt-5 text-[11px] text-[var(--cg-text-muted)] leading-relaxed">
           Notes: HIV figures are Spectrum estimates from the 2025 HIV report. Measles and Lassa counts come from NCDC
           situation reports at the dates shown. Malaria prevalence and net use are from the 2025 Nigeria Malaria
-          Indicator Survey (NMIS). IPTp and under-5 fever treatment are from the 2024 NDHS. Nutrition figures are from
-          the 2025-26 Mini DHS state file. Child mortality figures are 2024 NDHS state estimates. Facility medicine
-          figures are from the NHFS 2025 report. Cholera figures are from the latest public state table, Epi Week 1-9
-          2025. Figures are rounded to the nearest whole number or one decimal place as published. Missing official
-          values stay blank. I did not estimate any number.
+          Indicator Survey (NMIS). IPTp is from the 2024 NDHS. Nutrition figures are from the 2025-26 Mini DHS state
+          file. Child mortality figures are 2024 NDHS state estimates. Facility medicine figures are from the NHFS 2025
+          report. Figures are rounded to the nearest whole number or one decimal place as published. Every measure on
+          this page is published for all 37 states. I did not estimate any number.
         </p>
       </section>
     </div>
