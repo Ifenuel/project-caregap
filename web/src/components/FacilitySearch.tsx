@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FacilityRow, LgaRecord, StateRecord } from "../types";
 import { fmtInt } from "../utils/format";
 import { sanitizeSearchQuery } from "../utils/sanitize";
@@ -6,9 +6,6 @@ import { sanitizeSearchQuery } from "../utils/sanitize";
 interface Props {
   states: StateRecord[];
   lgas: LgaRecord[];
-  facilities: FacilityRow[] | null;
-  facilitiesLoading: boolean;
-  facilitiesError: string | null;
   query: string;
   stateCode: string;
   lga: string;
@@ -17,17 +14,22 @@ interface Props {
   coordStatus: string;
   page: number;
   onUpdateParams: (updates: Record<string, string | number | null>) => void;
-  onRetryLoad: () => void;
 }
 
-const PAGE_SIZE = 25;
+interface FacilityResponse {
+  total: number;
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  totalAll: number;
+  geolocated: number;
+  unlocated: number;
+  rows: FacilityRow[];
+}
 
 export function FacilitySearch({
   states,
   lgas,
-  facilities,
-  facilitiesLoading,
-  facilitiesError,
   query,
   stateCode,
   lga,
@@ -36,67 +38,89 @@ export function FacilitySearch({
   coordStatus,
   page,
   onUpdateParams,
-  onRetryLoad,
 }: Props) {
+  const [result, setResult] = useState<FacilityResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
   const availableLgas = useMemo(() => {
     const list = stateCode === "ALL" ? lgas : lgas.filter((l) => l.state_code === stateCode);
     return [...new Set(list.map((l) => l.lga))].sort((a, b) => a.localeCompare(b));
   }, [lgas, stateCode]);
 
-  const filtered = useMemo(() => {
-    if (!facilities) return [];
-    const q = query.trim().toLowerCase();
-    return facilities.filter((f) => {
-      if (stateCode !== "ALL" && f.state_code !== stateCode) return false;
-      if (lga !== "ALL" && f.lga !== lga) return false;
-      if (ownership !== "All" && f.ownership_group !== ownership) return false;
-      if (level !== "All") {
-        if (level === "Missing" && f.facility_level !== null) return false;
-        if (level !== "Missing" && f.facility_level !== level) return false;
-      }
-      if (coordStatus !== "All" && f.coordinate_flag !== coordStatus) return false;
-      if (q) {
-        const hay = `${f.facility_name} ${f.state} ${f.lga} ${f.facility_type ?? ""} ${f.facility_id}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [facilities, query, stateCode, lga, ownership, level, coordStatus]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        q: query,
+        state: stateCode,
+        lga,
+        ownership,
+        level,
+        coord: coordStatus,
+        page: String(page),
+      });
+      setLoading(true);
+      setError(null);
+      fetch(`/api/facilities?${params.toString()}`, { signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok) throw new Error("Facility directory request failed");
+          return (await res.json()) as FacilityResponse;
+        })
+        .then((data) => {
+          if (controller.signal.aborted) return;
+          setResult(data);
+          setLoading(false);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          if (err && err.name === "AbortError") return;
+          setError("Could not load the facility directory right now. Please try again.");
+          setLoading(false);
+        });
+    }, 150);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * PAGE_SIZE;
-  const pageRows = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query, stateCode, lga, ownership, level, coordStatus, page, retryKey]);
 
-  if (facilitiesLoading) {
+  if (loading && !result) {
     return (
       <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-10 text-center">
-        <p className="text-sm font-semibold text-[var(--cg-text)]">
-          Loading dim_facility.csv (FMOH NHFR base registry + supplemental WHO RDHUB records)...
-        </p>
+        <p className="text-sm font-semibold text-[var(--cg-text)]">Loading facilities...</p>
         <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-          Parsing the official facility CSV directly in your browser.
+          Fetching the national health facility directory.
         </p>
       </div>
     );
   }
 
-  if (facilitiesError || !facilities) {
+  if (error && !result) {
     return (
       <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-8 text-center">
-        <p className="text-sm font-medium text-[var(--cg-text)]">
-          {facilitiesError ?? "Could not load the facility directory."}
-        </p>
+        <p className="text-sm font-medium text-[var(--cg-text)]">{error}</p>
         <button
           type="button"
-          onClick={onRetryLoad}
+          onClick={() => setRetryKey((k) => k + 1)}
           className="mt-4 min-h-[44px] px-4 py-2 rounded-[2px] bg-[var(--cg-accent)] text-white dark:text-[#161616] text-xs font-semibold"
         >
-          Retry loading facilities
+          Try again
         </button>
       </div>
     );
   }
+
+  if (!result) return null;
+
+  const safePage = result.page;
+  const totalPages = result.totalPages;
+  const total = result.total;
+  const pageSize = result.pageSize;
+  const pageRows = result.rows;
+  const startIdx = (safePage - 1) * pageSize;
 
   return (
     <div className="space-y-4">
@@ -108,14 +132,11 @@ export function FacilitySearch({
               National Health Facility Directory (FMOH NHFR base + WHO RDHUB 2026)
             </h2>
             <p className="text-xs text-[var(--cg-text-muted)]">
-              Search and filter all {fmtInt(facilities.length)} facilities from the FMOH NHFR base registry plus supplemental WHO Africa RDHUB records ({" "}
-              {fmtInt(facilities.filter((f) => f.coordinate_flag === "valid").length)} geolocated,{" "}
-              {fmtInt(facilities.filter((f) => f.coordinate_flag !== "valid").length)} flagged without coordinates) parsed client-side from{" "}
-              <span className="font-mono-data">dim_facility.csv</span>. Filters and page number stay in the URL.
+              Search and filter all {fmtInt(result.totalAll)} facilities from the FMOH NHFR base registry plus supplemental WHO Africa RDHUB records ({fmtInt(result.geolocated)} geolocated, {fmtInt(result.unlocated)} flagged without coordinates). Filters and page number stay in the URL.
             </p>
           </div>
           <span className="font-mono-data text-xs font-semibold text-[var(--cg-accent)]">
-            {fmtInt(filtered.length)} matching records
+            {fmtInt(total)} matching records
           </span>
         </div>
 
@@ -204,13 +225,26 @@ export function FacilitySearch({
               <option value="All">All Ownership</option>
               <option value="Public">Public</option>
               <option value="Private">Private</option>
-              <option value="Faith-Based">Faith-Based</option>
+              <option value="Faith-based">Faith-based</option>
               <option value="NGO / CBO">NGO / CBO</option>
               <option value="Unknown">Unknown</option>
             </select>
           </div>
         </div>
       </section>
+
+      {error && (
+        <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-3 text-xs text-[var(--cg-text)] flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setRetryKey((k) => k + 1)}
+            className="min-h-[44px] px-3 py-1.5 rounded-[2px] border border-[var(--cg-border-strong)] shrink-0"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
       {/* Results: Desktop Table + Stacked Mobile Cards */}
       {pageRows.length === 0 ? (
@@ -239,7 +273,7 @@ export function FacilitySearch({
       ) : (
         <>
           {/* Desktop table */}
-          <div className="hidden md:block bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] overflow-x-auto">
+          <div className={`hidden md:block bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] overflow-x-auto ${loading ? "opacity-60" : ""}`}>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[var(--cg-surface-alt)] border-b border-[var(--cg-border)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
@@ -281,7 +315,7 @@ export function FacilitySearch({
           </div>
 
           {/* Mobile stacked cards */}
-          <div className="md:hidden space-y-2.5">
+          <div className={`md:hidden space-y-2.5 ${loading ? "opacity-60" : ""}`}>
             {pageRows.map((f) => (
               <div
                 key={f.facility_id}
@@ -315,13 +349,13 @@ export function FacilitySearch({
           {/* Pagination Bar */}
           <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <span className="font-mono-data text-[var(--cg-text-muted)]">
-              Showing {fmtInt(startIdx + 1)}–{fmtInt(Math.min(startIdx + PAGE_SIZE, filtered.length))} of{" "}
-              {fmtInt(filtered.length)} · Page {safePage} / {totalPages}
+              Showing {fmtInt(startIdx + 1)}–{fmtInt(Math.min(startIdx + pageSize, total))} of{" "}
+              {fmtInt(total)} · Page {safePage} / {totalPages}
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={safePage <= 1}
+                disabled={safePage <= 1 || loading}
                 onClick={() => onUpdateParams({ page: safePage - 1 })}
                 className="min-h-[44px] px-3.5 py-1.5 rounded-[2px] border border-[var(--cg-border-strong)] disabled:opacity-40 text-[var(--cg-text)]"
               >
@@ -329,7 +363,7 @@ export function FacilitySearch({
               </button>
               <button
                 type="button"
-                disabled={safePage >= totalPages}
+                disabled={safePage >= totalPages || loading}
                 onClick={() => onUpdateParams({ page: safePage + 1 })}
                 className="min-h-[44px] px-3.5 py-1.5 rounded-[2px] border border-[var(--cg-border-strong)] disabled:opacity-40 text-[var(--cg-text)]"
               >
