@@ -39,6 +39,30 @@ const MEASURES = [
     def: "Childhood immunization from the 2025–26 Nigeria Mini DHS (fieldwork 2025; prior wave 2024 NDHS). Malaria ITN ownership/use and prevalence from the 2025 Nigeria Malaria Indicator Survey Key Indicators Report (fieldwork Aug–Nov 2025; PDF pp. 3–4). IPTp and under-5 fever treatment remain 2024 NDHS state indicators. Cholera is the NCDC Cholera Situation Report Epi Week 1–9 2025 state table (latest public state-level release); NCDC Weekly Epidemiological Report Week 35, 2026 gives only national 2026 totals (3,810 suspected cases, 58 deaths YTD).",
   },
   {
+    name: "HIV estimates (2025)",
+    def: "NASCP HIV Health Sector Program Report 2025, Table 8.4 (PDF p.96), 2025 Spectrum estimates for people living with HIV and new HIV infections across all 36 states and FCT. State rows add to 1,985,284 people living with HIV and 63,569 new infections in 2025. The report's national row prints 63,589 new infections.",
+  },
+  {
+    name: "Measles (January to October 2026)",
+    def: "NCDC Measles Situation Report October 2026, Table 2 (PDF p.1): suspected and confirmed cases by state from January to October 2026. Totals: 11,506 suspected and 8,000 confirmed.",
+  },
+  {
+    name: "Lassa fever (Epi Week 50, 2026)",
+    def: "NCDC Lassa Fever Situation Report Epi Week 50 2026, Table 3 (PDF p.4): cumulative confirmed cases and deaths by state from Week 1 to Week 50 2026. Totals: 1,294 confirmed cases and 288 deaths in 26 states. States with no confirmed case are shown as 0.",
+  },
+  {
+    name: "Child nutrition (2025-26 Mini DHS)",
+    def: "HDX / DHS Program Nigeria subnational nutrition file (updated 20 December 2026), SurveyYear 2025: state percentages for children under five who are stunted, wasted and overweight across all 36 states and FCT. National stunting is 40.7%.",
+  },
+  {
+    name: "Child mortality (2024 NDHS)",
+    def: "HDX / DHS Program Nigeria subnational child mortality file (updated 20 December 2026), SurveyYear 2024: state under-five and neonatal mortality rates per 1,000 live births from the 2024 NDHS. This is the latest state-level child mortality release on HDX.",
+  },
+  {
+    name: "Medicines and delivery equipment in facilities (NHFS 2025)",
+    def: "FMOH / NBS National Health Facility Survey 2025 Report, Table 3.11 (PDF pp. 195-196) and Table 3.13 (p. 198): state totals for facilities with magnesium sulphate, working bag and mask, basic delivery equipment, and LLIN or voucher. National values: magnesium sulphate 29.9%, bag and mask 24.3%, basic delivery equipment 28.0%, LLIN or voucher 26.5%.",
+  },
+  {
     name: "State boundary polygons (ADM1)",
     def: "Official geoBoundaries gbOpen Nigeria ADM1 boundaries (source: GRID3, CC BY 4.0, 37 polygons) matched to all 36 states and FCT and simplified for quick map display.",
   },
@@ -96,6 +120,17 @@ export function NotesAndSources({ summary }: Props) {
             381 deaths to Week 39, 2025), and its 2026 Week 35 report gives 3,810 suspected cases and 58 deaths YTD for
             2026. No newer public state-level table was found after the Epi Week 9, 2025 Situation Report, so the state
             figures remain explicitly labelled as 2025.
+          </li>
+          <li>
+            <strong className="text-[var(--cg-text)]">New disease and medicine tables (Added Dec 25, 2026):</strong>{" "}
+            HIV 2025 state estimates come from the NASCP HIV Health Sector Program Report 2025, Table 8.4 (PDF p.96);
+            measles Jan-Oct 2026 from the NCDC Measles Situation Report October 2026, Table 2 (p.1); Lassa fever Week 1-50
+            2026 from the NCDC Lassa Fever Situation Report Epi Week 50 2026, Table 3 (p.4); child nutrition from the
+            2025-26 Mini DHS state file; child mortality from the 2024 NDHS state file; and magnesium sulphate, bag and
+            mask, basic delivery equipment and LLIN availability from NHFS 2025 Tables 3.11 and 3.13. TB and diphtheria
+            were not added as state tables because I did not find a complete 37-state published table in the sources I
+            checked: the NTBLCP/ASLM TB slides give only top states, and the IFRC diphtheria summary gives only leading
+            states.
           </li>
           <li>
             <strong className="text-[var(--cg-text)]">FMOH NHFR Merge &amp; Unlocated Facilities:</strong> Direct{" "}
