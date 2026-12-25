@@ -27,7 +27,7 @@ type MetricKey =
   | "approved_budget_2026_naira"
   | "budget_2026_per_person_naira"
   | "spending_h1_2026_per_person_naira"
-  | "nhfs_2023_essential_drugs_pct"
+  | "nhfs_2025_essential_drugs_pct"
   | "facilities_total"
   | "vacc_fully_basic_2025_pct";
 
@@ -47,7 +47,7 @@ const METRICS: MetricDef[] = [
   { key: "approved_budget_2026_naira", label: "Approved Budget", year: "2026", format: fmtNairaCompact },
   { key: "budget_2026_per_person_naira", label: "Budget / Person", year: "2026", format: fmtNairaPerPerson },
   { key: "spending_h1_2026_per_person_naira", label: "H1 Spending / Person", year: "H1 2026", format: fmtNairaPerPerson },
-  { key: "nhfs_2023_essential_drugs_pct", label: "Essential Drugs %", year: "NHFS 2023", format: fmtPct },
+  { key: "nhfs_2025_essential_drugs_pct", label: "Essential Drugs %", year: "NHFS 2025", format: fmtPct },
   { key: "vacc_fully_basic_2025_pct", label: "Fully Vaccinated (8 basic) %", year: "2025–26 Mini DHS", format: fmtPct },
 ];
 
@@ -408,9 +408,9 @@ export function AccessMap({
                       },
                       {
                         label: "Essential drugs available",
-                        period: "NHFS 2023",
-                        value: fmtPct(selectedState.nhfs_2023_essential_drugs_pct),
-                        note: `Basic equipment ${fmtPct(selectedState.nhfs_2023_basic_equipment_pct)}`,
+                        period: "NHFS 2025",
+                        value: fmtPct(selectedState.nhfs_2025_essential_drugs_pct),
+                        note: `Basic equipment ${fmtPct(selectedState.nhfs_2025_basic_equipment_pct)}`,
                       },
                     ].map((row) => (
                       <tr key={row.label} className="align-top">

@@ -45,7 +45,7 @@ export interface SummaryData {
     spending_h1_2026_states_reporting: number;
     spending_h1_2026_per_person_reporting: number;
     h1_2026_execution_pct_34_states: number;
-    nhfs_2023_essential_drugs_national_pct: number;
+    nhfs_2025_essential_drugs_national_pct: number;
   };
   validation: {
     all_passed: boolean;
@@ -100,11 +100,11 @@ export interface StateRecord {
   insurance_2026_year: string | null;
   insurance_2026_source_page: string | null;
   insurance_enrolled_q3_2025: number | null;
-  nhfs_2023_essential_drugs_pct: number | null;
-  nhfs_2023_basic_equipment_pct: number | null;
-  nhfs_2023_anc_services_pct: number | null;
-  readiness_2023_year: string | null;
-  readiness_2023_source: string | null;
+  nhfs_2025_essential_drugs_pct: number | null;
+  nhfs_2025_basic_equipment_pct: number | null;
+  nhfs_2025_anc_services_pct: number | null;
+  readiness_2025_year: string | null;
+  readiness_2025_source: string | null;
   // Disease & immunization
   vacc_fully_basic_2025_pct: number | null;
   vacc_bcg_2025_pct: number | null;
@@ -113,13 +113,13 @@ export interface StateRecord {
   vacc_zero_dose_2025_pct: number | null;
   vacc_fully_basic_2024_pct: number | null;
   vacc_zero_dose_2024_pct: number | null;
-  malaria_hh_with_itn_2024_pct: number | null;
-  malaria_u5_slept_itn_2024_pct: number | null;
+  malaria_hh_with_itn_2025_pct: number | null;
+  malaria_u5_slept_itn_2025_pct: number | null;
   malaria_u5_fever_treatment_sought_2024_pct: number | null;
   malaria_u5_fever_took_act_2024_pct: number | null;
   malaria_iptp_3plus_2024_pct: number | null;
-  malaria_prevalence_microscopy_2021_pct: number | null;
-  malaria_prevalence_rdt_2021_pct: number | null;
+  malaria_prevalence_microscopy_2025_pct: number | null;
+  malaria_prevalence_rdt_2025_pct: number | null;
   cholera_suspected_cases_2025_w09: number | null;
   cholera_deaths_2025_w09: number | null;
   cholera_cfr_2025_w09_pct: number | null;
@@ -135,12 +135,12 @@ export interface StateRecord {
   nurses_midwives_per_10k_pop_2026: number | null;
   workforce_2026_reporting_status: string | null;
   workforce_2026_source_page: string | null;
-  nhfs_2023_essential_drugs_primary_pct: number | null;
-  nhfs_2023_essential_drugs_secondary_pct: number | null;
-  nhfs_2023_oxytocin_mgso4_delivery_total_pct: number | null;
-  nhfs_2023_sba_including_chew_primary_pct: number | null;
-  nhfs_2023_sba_including_chew_secondary_pct: number | null;
-  nhfs_2023_sba_including_chew_total_pct: number | null;
+  nhfs_2025_essential_drugs_primary_pct: number | null;
+  nhfs_2025_essential_drugs_secondary_pct: number | null;
+  nhfs_2025_oxytocin_total_pct: number | null;
+  nhfs_2025_sba_including_chew_primary_pct: number | null;
+  nhfs_2025_sba_including_chew_secondary_pct: number | null;
+  nhfs_2025_sba_including_chew_total_pct: number | null;
   // Out-of-pocket spending
   oop_outpatient_per_capita_2025_26_naira: number | null;
   oop_inpatient_per_capita_2025_26_naira: number | null;

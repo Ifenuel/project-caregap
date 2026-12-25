@@ -32,8 +32,12 @@ const MEASURES = [
     def: "Q3 2026 state enrolment from JAR 2026 Statistical Book Figure 175 (PDF p. 289, national total: 24,098,965 across 36 states + FCT), divided by NBS 2023 projected population. Q3 2025 enrolment from NHIA Slide 6 (21,101,156) is kept in a separate column.",
   },
   {
-    name: "Facility readiness indicators (NHFS 2023)",
-    def: "Official NBS / FMOH National Health Facility Survey (NHFS) 2023 published state tables (download/1094) covering all 36 states + FCT: Average Proportion of Essential Drugs Available (national: 35.02%), Basic Medical Equipment, and Antenatal Care Services.",
+    name: "Facility readiness indicators (NHFS 2025)",
+    def: "FMOH / NBS National Health Facility Survey (NHFS) 2025 Report state tables 3.1, 3.3, 3.11, 3.15 and 5.16 covering all 36 states + FCT: Essential Drugs Available (national: 37.4%), Basic Medical Equipment (36.9%), Antenatal Care Services (52.6%), Oxytocin available (40.4%) and Skilled Birth Attendant including CHEW (65.6%).",
+  },
+  {
+    name: "Disease, immunization & malaria indicators (latest public state data)",
+    def: "Childhood immunization from the 2025–26 Nigeria Mini DHS (fieldwork 2025; prior wave 2024 NDHS). Malaria ITN ownership/use and prevalence from the 2025 Nigeria Malaria Indicator Survey Key Indicators Report (fieldwork Aug–Nov 2025; PDF pp. 3–4). IPTp and under-5 fever treatment remain 2024 NDHS state indicators. Cholera is the NCDC Cholera Situation Report Epi Week 1–9 2025 state table (latest public state-level release); NCDC Weekly Epidemiological Report Week 35, 2026 gives only national 2026 totals (3,810 suspected cases, 58 deaths YTD).",
   },
   {
     name: "State boundary polygons (ADM1)",
@@ -50,17 +54,14 @@ export function NotesAndSources({ summary }: Props) {
           Core Rule: Facility Presence Is Not Quality or Readiness
         </h2>
         <p className="mt-1 text-xs text-[var(--cg-text-muted)] leading-relaxed">
-          A plotted point or count in the WHO Africa RDHUB Harmonised Facility List confirms only that a facility record
-          exists in the national directory. It does not prove the facility is open today, staffed, equipped, or stocked.
-          That is why CareGap NG pairs 2026 facility counts with official 2023 NBS/FMOH NHFS state readiness indicators
-          (showing a 35.02% national essential drugs availability average) and leaves every unreported figure blank (—).
+          A plotted point or count in the FMOH NHFR base registry (via GRID3 v4.0, Oct 2026) plus unmatched WHO Africa RDHUB records (Dec 2026) confirms only that a facility record exists in the national directory. It does not prove the facility is open today, staffed, equipped, or stocked. That is why CareGap NG pairs 2026 facility counts with official 2025 FMOH/NBS NHFS state readiness indicators (showing a 37.4% national essential drugs availability average) and leaves every unreported figure blank (—).
         </p>
       </section>
 
       {/* Online Official-Source Verification Log for Blank Cells */}
       <section className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4 space-y-2.5">
         <h3 className="text-sm font-semibold text-[var(--cg-text)]">
-          Data Gaps &amp; Official Online Verification Log (Dec 24, 2026)
+          Data Gaps &amp; Official Online Verification Log (Dec 25, 2026)
         </h3>
         <ul className="list-disc pl-5 space-y-1.5 text-xs text-[var(--cg-text-muted)] leading-relaxed">
           <li>
@@ -86,10 +87,16 @@ export function NotesAndSources({ summary }: Props) {
             Territory Statutory Appropriation Act outside BudgIT&apos;s 36-state subnational series; left blank (—).
           </li>
           <li>
-            <strong className="text-[var(--cg-text)]">NHFS 2023 Facility Readiness (Populated 37/37):</strong> While raw
-            facility-level NHFS 2023 microdata is restricted on the NBS catalog, the official published NBS state summary
-            tables (<span className="font-mono-data">NHFS_2023_Tables.xlsx</span>, download 1094) are open and now
-            integrated for all 36 states + FCT.
+            <strong className="text-[var(--cg-text)]">NHFS 2025 Facility Readiness (Populated 37/37):</strong> The FMOH / NBS National Health Facility Survey 2025 Report
+            publishes state tables 3.1, 3.3, 3.11, 3.15 and 5.16 for all 36 states + FCT. These replace the earlier NHFS 2023
+            readiness figures in the app.
+          </li>
+          <li>
+            <strong className="text-[var(--cg-text)]">Cholera State Table (Latest Public State-Level Data: Epi Week 1–9, 2025):</strong>{" "}
+            NCDC&apos;s 2025 Weekly Epidemiological Report continues national year-to-date counts (18,002 suspected cases,
+            381 deaths to Week 39, 2025), and its 2026 Week 35 report gives 3,810 suspected cases and 58 deaths YTD for
+            2026. No newer public state-level table was found after the Epi Week 9, 2025 Situation Report, so the state
+            figures remain explicitly labelled as 2025.
           </li>
           <li>
             <strong className="text-[var(--cg-text)]">FMOH NHFR Merge &amp; Unlocated Facilities:</strong> Direct{" "}

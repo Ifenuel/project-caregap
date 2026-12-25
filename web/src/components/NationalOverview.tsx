@@ -34,7 +34,7 @@ type SortKey =
   | "facilities_total"
   | "facilities_per_100k"
   | "insurance_coverage_pct_q3_2026"
-  | "nhfs_2023_essential_drugs_pct"
+  | "nhfs_2025_essential_drugs_pct"
   | "budget_2026_per_person_naira"
   | "spending_h1_2026_per_person_naira";
 
@@ -89,11 +89,11 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
     const bForS = sStates.reduce((s, r) => s + (r.approved_budget_2026_naira ?? 0), 0);
 
     const drugsVals = filteredStates
-      .map((r) => r.nhfs_2023_essential_drugs_pct)
+      .map((r) => r.nhfs_2025_essential_drugs_pct)
       .filter((v): v is number => v !== null);
     const avgDrugs =
       selectedZone === "ALL"
-        ? summary.headlines.nhfs_2023_essential_drugs_national_pct
+        ? summary.headlines.nhfs_2025_essential_drugs_national_pct
         : drugsVals.length > 0
         ? drugsVals.reduce((a, b) => a + b, 0) / drugsVals.length
         : null;
@@ -118,7 +118,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
       execPct: bForS > 0 ? (sTotal / bForS) * 100 : null,
       avgDrugs,
     };
-  }, [filteredStates, selectedZone, summary.headlines.nhfs_2023_essential_drugs_national_pct]);
+  }, [filteredStates, selectedZone, summary.headlines.nhfs_2025_essential_drugs_national_pct]);
 
   // Chart 1: Approved 2026 Health Budget vs H1 2026 Spending per person (top 12 in current filter)
   const budgetChartData = useMemo(() => {
@@ -150,7 +150,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
         facilitiesPer100k: s.facilities_per_100k ?? 0,
         insurancePct: s.insurance_coverage_pct_q3_2026 ?? 0,
         pop: s.population_2023,
-        drugsPct: s.nhfs_2023_essential_drugs_pct,
+        drugsPct: s.nhfs_2025_essential_drugs_pct,
       }));
   }, [filteredStates]);
 
@@ -337,7 +337,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
               Essential Drugs Availability
             </span>
             <span className="font-mono-data text-[11px] px-1.5 py-0.5 border border-[var(--cg-border)] text-[var(--cg-text-muted)]">
-              NHFS 2023
+              NHFS 2025
             </span>
           </div>
           <p className="mt-2 text-2xl sm:text-3xl font-mono-data font-semibold text-[var(--cg-text)]">
@@ -345,8 +345,8 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
           </p>
           <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
             {selectedZone === "ALL"
-              ? "Official NBS/FMOH NHFS 2023 national average across all public facilities"
-              : `Unweighted state average across ${selectedZone} (NHFS 2023)`}
+              ? "Official FMOH/NBS NHFS 2025 national average across surveyed facilities"
+              : `Unweighted state average across ${selectedZone} (NHFS 2025)`}
           </p>
         </div>
       </section>
@@ -499,7 +499,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                           Facilities / 100k (2026): <strong>{fmtDec(d.facilitiesPer100k)}</strong>
                         </p>
                         <p className="font-mono-data text-[11px]">
-                          Essential Drugs (NHFS 2023): <strong>{fmtPct(d.drugsPct)}</strong>
+                          Essential Drugs (NHFS 2025): <strong>{fmtPct(d.drugsPct)}</strong>
                         </p>
                         <p className="font-mono-data text-[11px]">
                           Pop. (2023 Proj.): {fmtPopCompact(d.pop)}
@@ -595,10 +595,10 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                 <th className="py-2.5 px-3 text-right">
                   <button
                     type="button"
-                    onClick={() => toggleSort("nhfs_2023_essential_drugs_pct")}
+                    onClick={() => toggleSort("nhfs_2025_essential_drugs_pct")}
                     className="min-h-[44px] hover:text-[var(--cg-text)]"
                   >
-                    Drugs Ready % (2023){sortIndicator("nhfs_2023_essential_drugs_pct")}
+                    Drugs Ready % (2025){sortIndicator("nhfs_2025_essential_drugs_pct")}
                   </button>
                 </th>
                 <th className="py-2.5 px-3 text-right">
@@ -650,7 +650,7 @@ export function NationalOverview({ summary, states, theme, onSelectState }: Prop
                     {fmtPct(s.insurance_coverage_pct_q3_2026)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-data">
-                    {fmtPct(s.nhfs_2023_essential_drugs_pct)}
+                    {fmtPct(s.nhfs_2025_essential_drugs_pct)}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono-data">
                     {fmtNairaPerPerson(s.budget_2026_per_person_naira)}

@@ -1,7 +1,7 @@
 {
   "all_passed": true,
-  "checks_passed": 33,
-  "checks_total": 33,
+  "checks_passed": 34,
+  "checks_total": 34,
   "checks": [
     {
       "name": "dim_state_37_rows",
@@ -61,7 +61,7 @@
     {
       "name": "facility_four_shards_match_dim_facility",
       "passed": true,
-      "details": "4 data shards hold 57,015 rows (geolocated=46,683, ungeolocated flagged=10,332); web shards hold 57,015 rows; shard bytes=[3773108, 3698347, 3577397, 3128713, 3773108, 3698347, 3577397, 3128713]; New Adeoyo State Hospital=True, Adeoyo Teaching Hospital=True"
+      "details": "4 data shards hold 57,015 rows (geolocated=46,683, ungeolocated flagged=10,332); web shards hold 57,015 rows; shard bytes=[3758853, 3684092, 3563142, 3114459, 3758853, 3684092, 3563142, 3114459]; New Adeoyo State Hospital=True, Adeoyo Teaching Hospital=True"
     },
     {
       "name": "adeoyo_hospitals_present",
@@ -114,9 +114,9 @@
       "details": "Blank 2026 budgets: ['FCT', 'Rivers']; blank H1 2026 spending: ['FCT', 'Osun', 'Rivers']"
     },
     {
-      "name": "nhfs_2023_readiness_37_states",
+      "name": "nhfs_2025_readiness_37_states",
       "passed": true,
-      "details": "NHFS 2023 readiness populated for 37/37 states (Essential Drugs, Basic Equipment, ANC Services)"
+      "details": "NHFS 2025 readiness populated for 37/37 states (Essential Drugs, Basic Equipment, ANC Services); published national values: essential drugs 37.4%, basic equipment 36.9%, ANC 52.6%"
     },
     {
       "name": "jar_q3_2026_insurance_total",
@@ -136,12 +136,17 @@
     {
       "name": "dhs_vaccines_malaria_37_states_bounds",
       "passed": true,
-      "details": "12 core DHS immunization (2025/2024) & malaria (2024/2021) columns cover 37/37 states; 2 U5-fever subset columns cover 35/37 and 29/37 states (DHS small-sample suppressed states blank), all within [0, 100]%"
+      "details": "12 core DHS immunization (2025/2024) & malaria (2024) columns cover 37/37 states; 2 U5-fever subset columns cover 35/37 and 29/37 states (DHS small-sample suppressed states blank), all within [0, 100]%"
     },
     {
-      "name": "nhfs_2023_extended_readiness_37_states",
+      "name": "nmis_2025_malaria_37_states_bounds",
       "passed": true,
-      "details": "All 7 NHFS 2023 drug/equipment/SBA columns cover 37/37 states within [0, 100]%"
+      "details": "NMIS 2025 state tables: HH with at least one ITN, U5 slept under ITN, RDT prevalence and microscopy prevalence populated for 37/37 states within [0, 100]%; published national values 53.7%, 44.9%, 35.1% and 15.2%"
+    },
+    {
+      "name": "nhfs_2025_extended_readiness_37_states",
+      "passed": true,
+      "details": "All 9 NHFS 2025 drug/equipment/ANC/oxytocin/SBA columns cover 37/37 states within [0, 100]%; report national values: drugs 37.4%, equipment 36.9%, ANC 52.6%, oxytocin 40.4%, SBA incl. CHEW 65.6%"
     },
     {
       "name": "ncdc_cholera_2025_w09_reconciles",
@@ -166,7 +171,7 @@
     {
       "name": "data_dictionary_populated",
       "passed": true,
-      "details": "data_dictionary.csv documents 39 extended columns with year, URL, and page/table"
+      "details": "data_dictionary.csv documents 43 extended columns with year, URL, and page/table"
     }
   ],
   "counts": {
@@ -205,17 +210,10 @@
     "population_2023_total": 221250127,
     "approved_health_budget_2026_total_naira": 3129410470814.67,
     "approved_health_budget_2026_states_reporting": 35,
-    "approved_health_budget_2026_states_missing": [
-      "FCT",
-      "Rivers"
-    ],
+    "approved_health_budget_2026_states_missing": ["FCT", "Rivers"],
     "spending_h1_2026_total_naira": 621340087604.28,
     "spending_h1_2026_states_reporting": 34,
-    "spending_h1_2026_states_missing": [
-      "FCT",
-      "Osun",
-      "Rivers"
-    ],
+    "spending_h1_2026_states_missing": ["FCT", "Osun", "Rivers"],
     "insurance_q3_2026_total": 24098965,
     "insurance_q3_2025_total": 21101156,
     "cholera_2025_w09_states_reporting": 25,
@@ -226,6 +224,6 @@
     "jar_2026_nurses_states_reporting": 30,
     "jar_2026_nurses_total": 39480,
     "mini_dhs_2025_26_oop_states_covered": 37,
-    "manifest_sources": 19
+    "manifest_sources": 21
   }
 }
