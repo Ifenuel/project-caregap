@@ -533,7 +533,7 @@ export function DiseaseDrugs({ states, rows, theme, onSelectState }: Props) {
                 <p className="mt-1.5 font-mono-data text-xl sm:text-2xl font-bold text-[var(--cg-text)]">{valueOrDash(selected.row.lassa_confirmed_2026_w50)}</p>
                 <p className="text-[11px] sm:text-xs text-[var(--cg-text-muted)]">confirmed cases</p>
                 <p className="mt-1 text-[11px] sm:text-xs text-[var(--cg-text)]">
-                  {valueOrDash(selected.row.lassa_deaths_2026_w50)} deaths
+                  {valueOrDash(selected.row.lassa_deaths_2026_w50)} {selected.row.lassa_deaths_2026_w50 === 1 ? "death" : "deaths"}
                   {selected.row.lassa_affected_2026 === "no" ? " (no confirmed case reported in 2026)" : ""}
                 </p>
               </div>
