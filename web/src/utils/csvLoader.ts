@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { sanitizeCsvCell } from "./sanitize";
 import type {
+  DiseaseDrugRow,
   FacilityRow,
   LgaRecord,
   ManifestEntry,
@@ -39,6 +40,7 @@ export async function loadCoreData(): Promise<{
   summary: SummaryData;
   states: StateRecord[];
   lgas: LgaRecord[];
+  diseaseDrugs: DiseaseDrugRow[];
 }> {
   const [
     dimStates,
@@ -51,6 +53,7 @@ export async function loadCoreData(): Promise<{
     diseaseRows,
     workforceRows,
     oopRows,
+    diseaseDrugRows,
   ] = await Promise.all([
     fetchCsv<Record<string, string>>("/data/dim_state.csv"),
     fetchCsv<Record<string, string>>("/data/dim_population.csv"),
@@ -62,6 +65,7 @@ export async function loadCoreData(): Promise<{
     fetchCsv<Record<string, string>>("/data/fact_state_disease_immunization.csv"),
     fetchCsv<Record<string, string>>("/data/fact_state_workforce_readiness.csv"),
     fetchCsv<Record<string, string>>("/data/fact_state_oop_spending.csv"),
+    fetchCsv<Record<string, string>>("/data/fact_state_diseases_drugs.csv"),
   ]);
 
   const popByCode = new Map(dimPop.map((r) => [r.state_code, r]));
@@ -290,7 +294,34 @@ export async function loadCoreData(): Promise<{
     manifest,
   };
 
-  return { summary, states, lgas };
+  const diseaseDrugs: DiseaseDrugRow[] = diseaseDrugRows.map((r) => ({
+    state_code: sanitizeCsvCell(r.state_code),
+    state: sanitizeCsvCell(r.state),
+    hiv_plhiv_2025: optNum(r.hiv_plhiv_2025),
+    hiv_new_infections_2025: optNum(r.hiv_new_infections_2025),
+    hiv_2025_source: optStr(r.hiv_2025_source),
+    measles_suspected_2026_oct: optNum(r.measles_suspected_2026_oct),
+    measles_confirmed_2026_oct: optNum(r.measles_confirmed_2026_oct),
+    measles_2026_source: optStr(r.measles_2026_source),
+    lassa_confirmed_2026_w50: optNum(r.lassa_confirmed_2026_w50),
+    lassa_deaths_2026_w50: optNum(r.lassa_deaths_2026_w50),
+    lassa_2026_source: optStr(r.lassa_2026_source),
+    lassa_affected_2026: optStr(r.lassa_affected_2026),
+    stunting_2025_pct: optNum(r.stunting_2025_pct),
+    wasting_2025_pct: optNum(r.wasting_2025_pct),
+    overweight_2025_pct: optNum(r.overweight_2025_pct),
+    nutrition_2025_source: optStr(r.nutrition_2025_source),
+    under5_mortality_2024_per_1000: optNum(r.under5_mortality_2024_per_1000),
+    neonatal_mortality_2024_per_1000: optNum(r.neonatal_mortality_2024_per_1000),
+    mortality_2024_source: optStr(r.mortality_2024_source),
+    nhfs_2025_mgso4_total_pct: optNum(r.nhfs_2025_mgso4_total_pct),
+    nhfs_2025_bag_mask_total_pct: optNum(r.nhfs_2025_bag_mask_total_pct),
+    nhfs_2025_delivery_equipment_total_pct: optNum(r.nhfs_2025_delivery_equipment_total_pct),
+    nhfs_2025_llin_total_pct: optNum(r.nhfs_2025_llin_total_pct),
+    nhfs_2025_drugs_source: optStr(r.nhfs_2025_drugs_source),
+  }));
+
+  return { summary, states, lgas, diseaseDrugs };
 }
 
 export async function loadFacilitiesCsv(): Promise<FacilityRow[]> {

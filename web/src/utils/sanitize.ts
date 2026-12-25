@@ -1,6 +1,6 @@
 import type { StateMetricGroup, TabId } from "../types";
 
-export const VALID_TABS: readonly TabId[] = ["overview", "map", "state", "search", "notes"] as const;
+export const VALID_TABS: readonly TabId[] = ["overview", "map", "state", "search", "diseases", "notes"] as const;
 
 export const VALID_STATE_CODES = new Set<string>([
   "NG-AB", "NG-AD", "NG-AK", "NG-AN", "NG-BA", "NG-BE", "NG-BO", "NG-BY",
