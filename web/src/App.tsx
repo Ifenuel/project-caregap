@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
+  DiseaseDrugRow,
   LgaRecord,
   StateRecord,
   SummaryData,
@@ -25,12 +26,14 @@ import { StateProfile } from "./components/StateProfile";
 import { AccessMap } from "./components/AccessMap";
 import { FacilitySearch } from "./components/FacilitySearch";
 import { NotesAndSources } from "./components/NotesAndSources";
+import { DiseaseDrugs } from "./components/DiseaseDrugs";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "National Overview" },
   { id: "map", label: "Nigeria Map" },
   { id: "state", label: "State Profile" },
   { id: "search", label: "Facility Search" },
+  { id: "diseases", label: "Diseases & Drugs" },
   { id: "notes", label: "Notes & Sources" },
 ];
 
@@ -67,6 +70,7 @@ export function App() {
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [states, setStates] = useState<StateRecord[]>([]);
   const [lgas, setLgas] = useState<LgaRecord[]>([]);
+  const [diseaseDrugs, setDiseaseDrugs] = useState<DiseaseDrugRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -101,6 +105,7 @@ export function App() {
           setSummary(data.summary);
           setStates(data.states);
           setLgas(data.lgas);
+          setDiseaseDrugs(data.diseaseDrugs);
           setErrorMsg(null);
         }
       } catch {
@@ -162,7 +167,7 @@ export function App() {
                 </h1>
               </div>
               <p className="mt-1.5 text-xs sm:text-sm text-[var(--cg-text-muted)] max-w-2xl">
-                Public health facility access, state health budgets, H1 2026 spending, insurance coverage, NHFS 2025 readiness, and NMIS 2025 malaria indicators across Nigeria&apos;s 36 states and FCT.
+                Public health facility access, state budgets and spending, insurance, HIV, measles, Lassa fever, child nutrition, child survival and the medicines facilities actually have across Nigeria&apos;s 36 states and FCT.
               </p>
             </div>
 
@@ -193,7 +198,7 @@ export function App() {
           </div>
 
           <div className="mt-2 font-mono-data text-[11px] text-[var(--cg-text-muted)]">
-            Published data: FMOH NHFR 2026 (base) · WHO RDHUB 2026 (supplemental) · BudgIT &amp; Osun BIR 2026 · JAR Q3 2026 · NBS Pop. &amp; NHFS 2025
+            Latest published state data: NHFR 2026 · JAR Q3 2026 · NHFS 2025 · NASCP 2025 · NCDC measles Oct 2026 · NCDC Lassa W50 2026 · Mini DHS 2025-26 · NDHS 2024
           </div>
 
           {/* Mobile: wraps cleanly into 2 visible rows (3 + 2), never overflows sideways. Every tap target >= 44px */}
@@ -296,6 +301,14 @@ export function App() {
                   }
                   updateUrl(mapped);
                 }}
+              />
+            )}
+            {urlState.tab === "diseases" && (
+              <DiseaseDrugs
+                states={states}
+                rows={diseaseDrugs}
+                theme={theme}
+                onSelectState={handleSelectState}
               />
             )}
             {urlState.tab === "notes" && <NotesAndSources summary={summary} />}

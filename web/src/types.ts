@@ -1,4 +1,4 @@
-export type TabId = "overview" | "state" | "map" | "search" | "notes";
+export type TabId = "overview" | "state" | "map" | "search" | "diseases" | "notes";
 export type ThemeMode = "light" | "dark";
 
 export interface ManifestEntry {
@@ -150,6 +150,33 @@ export interface StateRecord {
 }
 
 export type StateMetricGroup = "insurance" | "facilities" | "budget" | "population" | "diseases";
+
+export interface DiseaseDrugRow {
+  state_code: string;
+  state: string;
+  hiv_plhiv_2025: number | null;
+  hiv_new_infections_2025: number | null;
+  hiv_2025_source: string | null;
+  measles_suspected_2026_oct: number | null;
+  measles_confirmed_2026_oct: number | null;
+  measles_2026_source: string | null;
+  lassa_confirmed_2026_w50: number | null;
+  lassa_deaths_2026_w50: number | null;
+  lassa_2026_source: string | null;
+  lassa_affected_2026: string | null;
+  stunting_2025_pct: number | null;
+  wasting_2025_pct: number | null;
+  overweight_2025_pct: number | null;
+  nutrition_2025_source: string | null;
+  under5_mortality_2024_per_1000: number | null;
+  neonatal_mortality_2024_per_1000: number | null;
+  mortality_2024_source: string | null;
+  nhfs_2025_mgso4_total_pct: number | null;
+  nhfs_2025_bag_mask_total_pct: number | null;
+  nhfs_2025_delivery_equipment_total_pct: number | null;
+  nhfs_2025_llin_total_pct: number | null;
+  nhfs_2025_drugs_source: string | null;
+}
 
 export interface LgaRecord {
   lga_id: string;
