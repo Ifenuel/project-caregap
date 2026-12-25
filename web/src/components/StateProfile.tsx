@@ -473,9 +473,9 @@ export function StateProfile({
       { label: "Total located facilities", period: "Dec 2026", value: fmtInt(st.facilities_total), source: "WHO Africa Regional Health Data Hub (RDHUB) geolocated facility list", emphasis: true },
       { label: "Facilities per 100,000 people", period: "2026 / 2023", value: fmtDec(st.facilities_per_100k), source: "Located facilities ÷ 2023 NBS population · national " + fmtDec(bench.nationalFacPer100k) },
       { label: "People per facility", period: "2026 / 2023", value: fmtInt(st.people_per_facility), source: "2023 NBS population ÷ located facilities" },
-      { label: "Primary facilities", period: "Dec 2026", value: fmtInt(st.facilities_primary) + " (" + fmtPct(share(st.facilities_primary)) + ")", source: "WHO Africa RDHUB facility level" },
-      { label: "Secondary facilities", period: "Dec 2026", value: fmtInt(st.facilities_secondary) + " (" + fmtPct(share(st.facilities_secondary)) + ")", source: "WHO Africa RDHUB facility level" },
-      { label: "Tertiary facilities", period: "Dec 2026", value: fmtInt(st.facilities_tertiary) + " (" + fmtPct(share(st.facilities_tertiary)) + ")", source: "WHO Africa RDHUB facility level" },
+      { label: "Primary facilities", period: "Dec 2026", value: fmtInt(st.facilities_primary) + " (" + fmtPct(share(st.facilities_primary)) + ")", source: "FMOH NHFR base via GRID3 v4.0 + WHO RDHUB supplement" },
+      { label: "Secondary facilities", period: "Dec 2026", value: fmtInt(st.facilities_secondary) + " (" + fmtPct(share(st.facilities_secondary)) + ")", source: "FMOH NHFR base via GRID3 v4.0 + WHO RDHUB supplement" },
+      { label: "Tertiary facilities", period: "Dec 2026", value: fmtInt(st.facilities_tertiary) + " (" + fmtPct(share(st.facilities_tertiary)) + ")", source: "FMOH NHFR base via GRID3 v4.0 + WHO RDHUB supplement" },
       ...(st.facilities_missing_level > 0
         ? [{ label: "Unclassified level", period: "Dec 2026", value: fmtInt(st.facilities_missing_level), source: "Facility level blank in source" }]
         : []),
@@ -501,8 +501,8 @@ export function StateProfile({
       <PanelShell
         id="facilities"
         title={"Health Facilities, Readiness & Workforce — " + st.state}
-        subtitle="Geolocated facilities by level, NHFS 2023 facility readiness, JAR 2026 workforce in post, and the LGA breakdown."
-        footer="Sources: WHO Africa RDHUB geolocated facility list (December 2026) · NBS / FMOH National Health Facility Survey (NHFS) 2023 tables · FMOH JAR 2026 Statistical Book, Chapter 13.4 State Summary Scorecards (PDF pp. 196–231), Q1–Q3 2026. Facility presence is not a measure of quality or readiness. Unreported workforce cells stay blank (—)."
+        subtitle="Geolocated facilities by level, NHFS 2025 facility readiness, JAR 2026 workforce in post, and the LGA breakdown."
+        footer="Sources: FMOH NHFR base via GRID3 NGA Health Facilities v4.0 (Oct 2026) with unmatched WHO Africa RDHUB (Dec 2026) supplement · FMOH / NBS National Health Facility Survey (NHFS) 2025 Report, Tables 3.1, 3.3, 3.11, 3.15 and 5.16 · FMOH JAR 2026 Statistical Book, Chapter 13.4 State Summary Scorecards (PDF pp. 196–231), Q1–Q3 2026. Facility presence is not a measure of quality or readiness. Unreported workforce cells stay blank (—)."
       >
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3">
@@ -510,7 +510,7 @@ export function StateProfile({
             <MetricTable rows={levelRows} caption={"Facility supply for " + st.state} />
           </div>
           <div className="lg:col-span-2">
-            <SubHead title="Facilities by level" note="WHO Africa RDHUB, December 2026" />
+            <SubHead title="Facilities by level" note="FMOH NHFR base + WHO RDHUB supplement, 2026" />
             <div className="h-[240px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={levels} margin={{ top: 12, right: 8, left: 0, bottom: 4 }}>
@@ -532,20 +532,20 @@ export function StateProfile({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
-            <SubHead title="Facility readiness (NHFS 2023)" note="Share of surveyed facilities meeting each readiness criterion" />
+            <SubHead title="Facility readiness (NHFS 2025)" note="Share of surveyed facilities meeting each readiness criterion" />
             <BarList
               color={accent}
               format={(v) => fmtPct(v)}
               items={[
-                { label: "Essential drugs — all facilities", value: st.nhfs_2023_essential_drugs_pct },
-                { label: "Essential drugs — primary", value: st.nhfs_2023_essential_drugs_primary_pct },
-                { label: "Essential drugs — secondary", value: st.nhfs_2023_essential_drugs_secondary_pct },
-                { label: "Basic medical equipment", value: st.nhfs_2023_basic_equipment_pct },
-                { label: "Antenatal care services", value: st.nhfs_2023_anc_services_pct },
-                { label: "Oxytocin / MgSO4 delivery readiness", value: st.nhfs_2023_oxytocin_mgso4_delivery_total_pct },
-                { label: "Skilled birth attendant incl. CHEW — all", value: st.nhfs_2023_sba_including_chew_total_pct },
-                { label: "Skilled birth attendant incl. CHEW — primary", value: st.nhfs_2023_sba_including_chew_primary_pct },
-                { label: "Skilled birth attendant incl. CHEW — secondary", value: st.nhfs_2023_sba_including_chew_secondary_pct },
+                { label: "Essential drugs — all facilities", value: st.nhfs_2025_essential_drugs_pct },
+                { label: "Essential drugs — primary", value: st.nhfs_2025_essential_drugs_primary_pct },
+                { label: "Essential drugs — secondary", value: st.nhfs_2025_essential_drugs_secondary_pct },
+                { label: "Basic medical equipment", value: st.nhfs_2025_basic_equipment_pct },
+                { label: "Antenatal care services", value: st.nhfs_2025_anc_services_pct },
+                { label: "Oxytocin available — all facilities", value: st.nhfs_2025_oxytocin_total_pct },
+                { label: "Skilled birth attendant incl. CHEW — all", value: st.nhfs_2025_sba_including_chew_total_pct },
+                { label: "Skilled birth attendant incl. CHEW — primary", value: st.nhfs_2025_sba_including_chew_primary_pct },
+                { label: "Skilled birth attendant incl. CHEW — secondary", value: st.nhfs_2025_sba_including_chew_secondary_pct },
               ]}
             />
           </div>
@@ -590,7 +590,7 @@ export function StateProfile({
         <div>
           <SubHead
             title={"LGA facility breakdown (" + stateLgas.length + " LGAs)"}
-            note={"WHO Africa RDHUB December 2026 · " + fmtInt(lgaTotal) + " located facilities across LGAs"}
+            note={"FMOH NHFR base + WHO RDHUB supplement · " + fmtInt(lgaTotal) + " facilities across LGAs"}
           />
           <div className="border border-[var(--cg-border)] rounded-[2px] overflow-hidden">
             <div className="max-h-[360px] overflow-y-auto">
@@ -762,7 +762,7 @@ export function StateProfile({
       { label: "Share of national population", period: "2023", value: fmtPct(popShare), source: "State population ÷ national " + fmtInt(bench.totalPop) },
       { label: "Share of " + st.zone + " zone population", period: "2023", value: fmtPct(zonePop > 0 ? (st.population_2023 / zonePop) * 100 : null), source: st.zone + " zone total " + fmtInt(zonePop) + " (" + zoneStates.length + " states)" },
       { label: "Local government areas", period: "2026", value: fmtInt(stateLgas.length), source: "LGA reference list (774 LGAs nationally)" },
-      { label: "Facilities per 100,000 people", period: "2026 / 2023", value: fmtDec(st.facilities_per_100k), source: "WHO Africa RDHUB Dec 2026 ÷ 2023 population · national " + fmtDec(bench.nationalFacPer100k) },
+      { label: "Facilities per 100,000 people", period: "2026 / 2023", value: fmtDec(st.facilities_per_100k), source: "FMOH NHFR base (GRID3 v4.0 Oct 2026) + WHO RDHUB Dec 2026 supplement ÷ 2023 population · national " + fmtDec(bench.nationalFacPer100k) },
       { label: "Doctors per 10,000 people", period: "Q1–Q3 2026", value: fmtDec(st.doctors_per_10k_pop_2026), source: "JAR 2026 Statistical Book, Chapter 13.4 scorecards" },
       { label: "Nurses & midwives per 10,000 people", period: "Q1–Q3 2026", value: fmtDec(st.nurses_midwives_per_10k_pop_2026), source: "JAR 2026 Statistical Book, Chapter 13.4 scorecards" },
       { label: "Not enrolled in health insurance", period: "Q3 2026", value: fmtInt(st.uninsured_people_q3_2026_vs_2023_pop), source: "2023 NBS population − Q3 2026 enrolment (JAR 2026 Fig. 175)" },
@@ -784,7 +784,7 @@ export function StateProfile({
         id="population"
         title={"Population & Relative Position — " + st.state}
         subtitle="2023 NBS projected population, per-capita access ratios, and the state's rank nationally and within its geopolitical zone."
-        footer="Sources: NBS Demographic Bulletin 2023 population projections · WHO Africa RDHUB (December 2026) · JAR 2026 Fig. 175 and Chapter 13.4 scorecards · 2025–26 Mini DHS. Ranks are descending (1 = highest value) and count only states with a published value."
+        footer="Sources: NBS Demographic Bulletin 2023 population projections · FMOH NHFR base via GRID3 v4.0 (Oct 2026) + WHO RDHUB (Dec 2026) supplement · JAR 2026 Fig. 175 and Chapter 13.4 scorecards · 2025–26 Mini DHS. Ranks are descending (1 = highest value) and count only states with a published value."
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
@@ -842,13 +842,13 @@ export function StateProfile({
       { label: "Zero-dose (prior wave)", period: "2024", value: fmtPct(st.vacc_zero_dose_2024_pct, 1), source: "2024 NDHS (NG2024DHS)" },
     ];
     const malRows: Row[] = [
-      { label: "Households with at least one ITN", period: "2024", value: fmtPct(st.malaria_hh_with_itn_2024_pct, 1), source: "2024 NDHS · HDX / DHS Program select malaria indicators" },
-      { label: "Children under 5 who slept under an ITN", period: "2024", value: fmtPct(st.malaria_u5_slept_itn_2024_pct, 1), source: "2024 NDHS" },
+      { label: "Households with at least one ITN", period: "2025", value: fmtPct(st.malaria_hh_with_itn_2025_pct, 1), source: "2025 NMIS Key Indicators Report (fieldwork Aug–Nov 2025), PDF p. 3" },
+      { label: "Children under 5 who slept under an ITN", period: "2025", value: fmtPct(st.malaria_u5_slept_itn_2025_pct, 1), source: "2025 NMIS Key Indicators Report, PDF p. 3" },
       { label: "Pregnant women receiving IPTp 3+ doses", period: "2024", value: fmtPct(st.malaria_iptp_3plus_2024_pct, 1), source: "2024 NDHS" },
       { label: "Under-5 fever: advice or treatment sought", period: "2024", value: fmtPct(st.malaria_u5_fever_treatment_sought_2024_pct, 1), source: "2024 NDHS · suppressed by DHS for small samples (Kwara, Ondo)" },
       { label: "Under-5 fever: took ACT", period: "2024", value: fmtPct(st.malaria_u5_fever_took_act_2024_pct, 1), source: "2024 NDHS · suppressed by DHS for small samples (8 states)" },
-      { label: "Malaria prevalence, children 6–59 months (microscopy)", period: "2021", value: fmtPct(st.malaria_prevalence_microscopy_2021_pct, 1), source: "2021 NMIS · HDX / DHS Program malaria parasitemia" },
-      { label: "Malaria prevalence, children 6–59 months (RDT)", period: "2021", value: fmtPct(st.malaria_prevalence_rdt_2021_pct, 1), source: "2021 NMIS" },
+      { label: "Malaria prevalence, children 6–59 months (microscopy)", period: "2025", value: fmtPct(st.malaria_prevalence_microscopy_2025_pct, 1), source: "2025 NMIS Key Indicators Report, PDF p. 4" },
+      { label: "Malaria prevalence, children 6–59 months (RDT)", period: "2025", value: fmtPct(st.malaria_prevalence_rdt_2025_pct, 1), source: "2025 NMIS Key Indicators Report, PDF p. 4" },
     ];
     const cholRows: Row[] = [
       { label: "Suspected cholera cases", period: "Epi Week 1–9, 2025", value: fmtInt(st.cholera_suspected_cases_2025_w09), source: "NCDC Cholera Situation Report, Epi Week 9 2025 · PDF p. 6 (Table 7)", emphasis: true },
@@ -861,7 +861,7 @@ export function StateProfile({
         id="diseases"
         title={"Disease & Immunization Indicators — " + st.state}
         subtitle="Childhood immunization, malaria prevention, treatment and prevalence, and cholera surveillance for this state."
-        footer="Sources: 2025–26 Nigeria Mini DHS and 2024 NDHS subnational immunization (HDX / DHS Program) · 2024 NDHS select malaria indicators · 2021 Nigeria Malaria Indicator Survey parasitemia · NCDC Cholera Situation Report Epi Week 9, 2025 (as of 2 March 2025), PDF p. 6 (Table 7). DHS-suppressed values and the 12 states not listed in the NCDC cholera table are shown as —, not zero."
+        footer="Sources: 2025–26 Nigeria Mini DHS and 2024 NDHS subnational immunization (HDX / DHS Program) · 2025 Nigeria Malaria Indicator Survey Key Indicators Report, PDF pp. 3–4 (ITN ownership/use and prevalence) · 2024 NDHS select malaria indicators (IPTp and fever treatment) · NCDC Cholera Situation Report Epi Week 9, 2025 (latest public state-level table, as of 2 March 2025), PDF p. 6 (Table 7). NCDC Weekly Epidemiological Report Week 35, 2026 publishes only national totals for 2026 (3,810 suspected cases, 58 deaths YTD). DHS-suppressed values and states not listed in the NCDC cholera table are shown as —, not zero."
       >
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3">
@@ -894,7 +894,7 @@ export function StateProfile({
             <MetricTable rows={malRows} caption={"Malaria indicators for " + st.state} />
           </div>
           <div>
-            <SubHead title="Cholera surveillance" note="Cumulative, Epi Week 1–9 2025" />
+            <SubHead title="Cholera surveillance" note="Latest public state table, Epi Week 1–9 2025" />
             <MetricTable rows={cholRows} caption={"Cholera indicators for " + st.state} />
           </div>
         </div>
