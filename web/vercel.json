@@ -3,6 +3,9 @@
   "functions": {
     "api/data.ts": {
       "includeFiles": "public/data/**"
+    },
+    "api/facilities.ts": {
+      "includeFiles": "public/data/facility_search.json"
     }
   },
   "headers": [
