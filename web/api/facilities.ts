@@ -29,9 +29,19 @@ let cache: Promise<{
   unlocated: number;
 }> | null = null;
 
-function loadFacilities() {
+async function readFacilityJson(origin: string): Promise<string> {
+  try {
+    return await readFile(path.join(process.cwd(), "public", "data", "facility_search.json"), "utf8");
+  } catch {
+    const res = await fetch(new URL("/data/facility_search.json", origin));
+    if (!res.ok) throw new Error("Facility data file unavailable");
+    return await res.text();
+  }
+}
+
+function loadFacilities(origin: string) {
   if (!cache) {
-    cache = readFile(path.join(process.cwd(), "public", "data", "facility_search.json"), "utf8")
+    cache = readFacilityJson(origin)
       .then((text) => {
         const rows = JSON.parse(text) as CompactFacility[];
         let geolocated = 0;
@@ -69,7 +79,7 @@ export async function GET(request: Request): Promise<Response> {
     const requestedPage = Number.parseInt(clean(url.searchParams.get("page"), 6), 10);
     const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-    const data = await loadFacilities();
+    const data = await loadFacilities(url.origin);
     const filtered: CompactFacility[] = [];
 
     for (const f of data.rows) {
