@@ -167,7 +167,7 @@ export function App() {
                 </h1>
               </div>
               <p className="mt-1.5 text-xs sm:text-sm text-[var(--cg-text-muted)] max-w-2xl">
-                Public health facility access, state budgets and spending, insurance, HIV, measles, Lassa fever, child nutrition, child survival and the medicines facilities actually have across Nigeria&apos;s 36 states and FCT.
+                Public health facility access, health insurance, household out-of-pocket spending, HIV, measles, Lassa fever, child nutrition, child survival and the medicines facilities actually have across Nigeria&apos;s 36 states and FCT.
               </p>
             </div>
 
@@ -320,10 +320,9 @@ export function App() {
       <footer className="bg-[var(--cg-surface)] border-t border-[var(--cg-border)] mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-[var(--cg-text-muted)]">
           <span>
-            CareGap NG · Official public sources only (FMOH NHFR via GRID3 v4.0 2026, WHO Africa RDHUB 2026, NBS Pop. &amp; NHFS 2025, BudgIT &amp;
-            Osun BIR 2026, JAR Q3 2026).
+            CareGap NG · Official public sources only (FMOH NHFR via GRID3 v4.0 2026, WHO Africa RDHUB 2026, NBS Pop. &amp; NHFS 2025, JAR Q3 2026, 2025–26 Mini DHS).
           </span>
-          <span>Facility presence is not quality or readiness. Missing official values stay blank.</span>
+          <span>Facility presence is not quality or readiness. Every measure shown is published for all 37 states.</span>
         </div>
       </footer>
     </div>
