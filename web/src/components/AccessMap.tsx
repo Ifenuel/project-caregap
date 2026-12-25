@@ -5,7 +5,6 @@ import type { LgaRecord, StateRecord, ThemeMode } from "../types";
 import {
   fmtDec,
   fmtInt,
-  fmtNairaCompact,
   fmtNairaPerPerson,
   fmtPct,
   fmtPopCompact,
@@ -24,9 +23,7 @@ type MetricKey =
   | "insurance_enrolled_q3_2026"
   | "facilities_per_100k"
   | "population_2023"
-  | "approved_budget_2026_naira"
-  | "budget_2026_per_person_naira"
-  | "spending_h1_2026_per_person_naira"
+  | "oop_total_per_capita_2025_26_naira"
   | "nhfs_2025_essential_drugs_pct"
   | "facilities_total"
   | "vacc_fully_basic_2025_pct";
@@ -44,9 +41,7 @@ const METRICS: MetricDef[] = [
   { key: "facilities_total", label: "Facility Count", year: "2026", format: fmtInt },
   { key: "facilities_per_100k", label: "Facilities / 100k", year: "2026", format: (v) => fmtDec(v, 2) },
   { key: "population_2023", label: "Population", year: "2023 Proj.", format: fmtPopCompact },
-  { key: "approved_budget_2026_naira", label: "Approved Budget", year: "2026", format: fmtNairaCompact },
-  { key: "budget_2026_per_person_naira", label: "Budget / Person", year: "2026", format: fmtNairaPerPerson },
-  { key: "spending_h1_2026_per_person_naira", label: "H1 Spending / Person", year: "H1 2026", format: fmtNairaPerPerson },
+  { key: "oop_total_per_capita_2025_26_naira", label: "Out-of-Pocket / Person", year: "2025–26 Mini DHS", format: fmtNairaPerPerson },
   { key: "nhfs_2025_essential_drugs_pct", label: "Essential Drugs %", year: "NHFS 2025", format: fmtPct },
   { key: "vacc_fully_basic_2025_pct", label: "Fully Vaccinated (8 basic) %", year: "2025–26 Mini DHS", format: fmtPct },
 ];
@@ -206,7 +201,7 @@ export function AccessMap({
               <div>Enrolment (Q3 2026): <strong>${escapeHtml(fmtInt(st.insurance_enrolled_q3_2026))}</strong> (${escapeHtml(fmtPct(st.insurance_coverage_pct_q3_2026))})</div>
               <div>Facilities (2026): <strong>${escapeHtml(fmtInt(st.facilities_total))}</strong> (${escapeHtml(fmtDec(st.facilities_per_100k))}/100k)</div>
               <div>Population (2023): <strong>${escapeHtml(fmtPopCompact(st.population_2023))}</strong></div>
-              <div>2026 Health Budget: <strong>${escapeHtml(fmtNairaCompact(st.approved_budget_2026_naira))}</strong></div>
+              <div>Out-of-Pocket / Person (2025–26): <strong>${escapeHtml(fmtNairaPerPerson(st.oop_total_per_capita_2025_26_naira))}</strong></div>
             </div>
           </div>
         `;
@@ -263,7 +258,7 @@ export function AccessMap({
               Nigeria 37-State Health Access Map
             </h2>
             <p className="text-xs text-[var(--cg-text-muted)]">
-              All 36 states + FCT on one clean choropleth, with no facility pins. Choose one metric layer to colour the map, and pick a state from the list or by clicking it on the map.
+              All 36 states + FCT on one clean choropleth, with no facility pins. Choose one metric layer to colour the map, and pick a state from the list or by clicking it on the map. Every layer is published for all 37 states.
             </p>
           </div>
           <span className="font-mono-data text-[11px] px-2 py-1 border border-[var(--cg-border)] text-[var(--cg-text-muted)] self-start whitespace-nowrap">
@@ -338,13 +333,6 @@ export function AccessMap({
               </div>
               <span className="font-mono-data">{activeMetric.format(maxVal)}</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span
-                className="inline-block w-3 h-3 border border-[var(--cg-border-strong)]"
-                style={{ backgroundColor: isDark ? "#393939" : "#E0E0E0" }}
-              />
-              <span>Unreported / Blank (—)</span>
-            </div>
           </div>
         </div>
 
@@ -389,16 +377,10 @@ export function AccessMap({
                         note: `${fmtDec(selectedState.facilities_per_100k)} / 100k · ${fmtInt(selectedState.facilities_primary)} primary`,
                       },
                       {
-                        label: "Approved health budget",
-                        period: "2026",
-                        value: fmtNairaCompact(selectedState.approved_budget_2026_naira),
-                        note: `${fmtNairaPerPerson(selectedState.budget_2026_per_person_naira)} / person`,
-                      },
-                      {
-                        label: "H1 actual spending",
-                        period: "H1 2026",
-                        value: fmtNairaCompact(selectedState.spending_h1_2026_naira),
-                        note: `Execution ${fmtPct(selectedState.h1_2026_execution_pct)}`,
+                        label: "Out-of-pocket spending",
+                        period: "2025–26",
+                        value: fmtNairaPerPerson(selectedState.oop_total_per_capita_2025_26_naira),
+                        note: "Household health spending per person, Mini DHS",
                       },
                       {
                         label: "Population",
@@ -430,7 +412,7 @@ export function AccessMap({
                 </table>
               </div>
               <p className="text-[11px] text-[var(--cg-text-muted)]">
-                Open State Detail for insurance, facilities, budget, population, and disease panels.
+                Open State Detail for insurance, facilities, out-of-pocket costs, population, and disease panels.
               </p>
 
               {/* Inline LGA Facility Table for Selected State */}

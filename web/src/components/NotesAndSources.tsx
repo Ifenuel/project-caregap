@@ -19,12 +19,8 @@ const MEASURES = [
     def: "46,683 of 57,015 facilities carry valid Nigeria-bounded coordinates (81.88%), including 159 FMOH NHFR records whose missing coordinates were filled from a matched WHO Africa RDHUB record. The 10,332 facilities without valid coordinates are explicitly flagged (has_coordinates=false, coordinate_flag=missing, blank lat/lon) and never fabricated or set to 0,0.",
   },
   {
-    name: "Approved 2026 state health budgets (35 states)",
-    def: "34 states from BudgIT Subnational Health Expenditure Report (Nov 2026, PDF p. 25, Table 5, total ₦3.07tn) plus Osun State's verified 2026 Original Approved Health Budget (₦59.23bn, NCOA 052100000000) from Osun State Government Q1 2026 BIR (Table 4, PDF p. 17), bringing the verified 35-state total to ₦3.13tn.",
-  },
-  {
-    name: "H1 2026 actual health spending (34 states)",
-    def: "Published H1 2026 actual health expenditure from BudgIT Subnational Report (Nov 2026, PDF p. 26, Table 5, total ₦621.34bn across 34 states). Rivers, Osun, and FCT remain blank (—) — Q1 2026 Osun spending is never mixed into the H1 2026 column.",
+    name: "Out-of-pocket health spending (2025–26 Mini DHS)",
+    def: "NPC / FMOH / ICF 2025–26 Nigeria Mini DHS Key Indicators Report (PR166), PDF p. 40 (Table 17): state outpatient, inpatient, total, female and male per-capita household health spending for all 36 states and FCT.",
   },
   {
     name: "Health insurance coverage (Q3 2026 & Q3 2025)",
@@ -36,7 +32,7 @@ const MEASURES = [
   },
   {
     name: "Disease, immunization & malaria indicators (latest public state data)",
-    def: "Childhood immunization from the 2025–26 Nigeria Mini DHS (fieldwork 2025; prior wave 2024 NDHS). Malaria ITN ownership/use and prevalence from the 2025 Nigeria Malaria Indicator Survey Key Indicators Report (fieldwork Aug–Nov 2025; PDF pp. 3–4). IPTp and under-5 fever treatment remain 2024 NDHS state indicators. Cholera is the NCDC Cholera Situation Report Epi Week 1–9 2025 state table (latest public state-level release); NCDC Weekly Epidemiological Report Week 35, 2026 gives only national 2026 totals (3,810 suspected cases, 58 deaths YTD).",
+    def: "Childhood immunization from the 2025–26 Nigeria Mini DHS (fieldwork 2025; prior wave 2024 NDHS). Malaria ITN ownership/use and prevalence from the 2025 Nigeria Malaria Indicator Survey Key Indicators Report (fieldwork Aug–Nov 2025; PDF pp. 3–4). IPTp 3+ doses remain a 2024 NDHS state indicator. Only measures published for all 37 states are shown on the site.",
   },
   {
     name: "HIV estimates (2025)",
@@ -77,59 +73,39 @@ export function NotesAndSources({ summary }: Props) {
           Core Rule: Facility Presence Is Not Quality or Readiness
         </h2>
         <p className="mt-1 text-xs text-[var(--cg-text-muted)] leading-relaxed">
-          A plotted point or count in the FMOH NHFR base registry (via GRID3 v4.0, Oct 2026) plus unmatched WHO Africa RDHUB records (Dec 2026) confirms only that a facility record exists in the national directory. It does not prove the facility is open today, staffed, equipped, or stocked. That is why CareGap NG pairs 2026 facility counts with official 2025 FMOH/NBS NHFS state readiness indicators (showing a 37.4% national essential drugs availability average) and leaves every unreported figure blank (—).
+          A plotted point or count in the FMOH NHFR base registry (via GRID3 v4.0, Oct 2026) plus unmatched WHO Africa RDHUB records (Dec 2026) confirms only that a facility record exists in the national directory. It does not prove the facility is open today, staffed, equipped, or stocked. That is why CareGap NG pairs 2026 facility counts with official 2025 FMOH/NBS NHFS state readiness indicators (showing a 37.4% national essential drugs availability average). Every measure shown on the site is published for all 36 states and FCT.
         </p>
       </section>
 
-      {/* Online Official-Source Verification Log for Blank Cells */}
+      {/* Complete-Data Rule and Source Notes */}
       <section className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-4 space-y-2.5">
         <h3 className="text-sm font-semibold text-[var(--cg-text)]">
-          Data Gaps &amp; Official Online Verification Log (Dec 25, 2026)
+          Complete-Data Rule &amp; Source Notes (Dec 25, 2026)
         </h3>
         <ul className="list-disc pl-5 space-y-1.5 text-xs text-[var(--cg-text-muted)] leading-relaxed">
           <li>
-            <strong className="text-[var(--cg-text)]">Osun State (2026 Budget Found; H1 Spending Blank):</strong>{" "}
-            Searched <span className="font-mono-data">osunstate.gov.ng</span> and retrieved Osun&apos;s official Q1 2026
-            Budget Implementation Report (Table 4, p. 17), verifying Osun&apos;s 2026 Original Approved Health Budget at{" "}
-            <span className="font-mono-data">₦59,228,722,510.00</span>. No Q2/H1 2026 BIR is published yet, so H1 2026
-            spending remains blank (—).
+            <strong className="text-[var(--cg-text)]">Complete data only:</strong> Every measure shown on
+            CareGap NG is published for all 36 states and FCT. Measures with partial state coverage are left
+            off the site: approved 2026 health budgets (35 states), H1 2026 health spending (34 states),
+            2025 budgets and H1 2025 spending (34 states), JAR 2026 doctors, nurses, midwives, pharmacists,
+            laboratory scientists and community health workers (25 to 31 states), cholera (25 states) and
+            under-5 malaria treatment (29 to 35 states). Their tables remain in the data files.
           </li>
           <li>
-            <strong className="text-[var(--cg-text)]">Rivers State (2026 Total Health Budget &amp; H1 Spending Blank):</strong>{" "}
-            Searched <span className="font-mono-data">moic.rv.gov.ng</span> and{" "}
-            <span className="font-mono-data">riversstate.gov.ng</span>. The 2026 Budget Statement publishes a proposed
-            capital allocation of <span className="font-mono-data">₦105.43bn</span> for Healthcare Delivery (excluding
-            recurrent personnel/overhead), and the 2026 budget was signed in September 2026 with no H1 2026 BIR. Both
-            total approved 2026 health budget and H1 2026 spending remain blank (—) rather than mixing capital-only
-            proposals with total approved budgets.
-          </li>
-          <li>
-            <strong className="text-[var(--cg-text)]">FCT (Subnational State Budget Blank):</strong> Searched{" "}
-            <span className="font-mono-data">fcta.gov.ng</span> and{" "}
-            <span className="font-mono-data">budgetoffice.gov.ng</span>. FCT operates under a separate Federal Capital
-            Territory Statutory Appropriation Act outside BudgIT&apos;s 36-state subnational series; left blank (—).
-          </li>
-          <li>
-            <strong className="text-[var(--cg-text)]">NHFS 2025 Facility Readiness (Populated 37/37):</strong> The FMOH / NBS National Health Facility Survey 2025 Report
-            publishes state tables 3.1, 3.3, 3.11, 3.15 and 5.16 for all 36 states + FCT. These are the current
-            readiness figures in the app.
-          </li>
-          <li>
-            <strong className="text-[var(--cg-text)]">Cholera State Table (Latest Public State-Level Data: Epi Week 1–9, 2025):</strong>{" "}
-            NCDC&apos;s 2025 Weekly Epidemiological Report continues national year-to-date counts (18,002 suspected cases,
-            381 deaths to Week 39, 2025), and its 2026 Week 35 report gives 3,810 suspected cases and 58 deaths YTD for
-            2026. No newer public state-level table was found after the Epi Week 9, 2025 Situation Report, so the state
-            figures remain explicitly labelled as 2025.
+            <strong className="text-[var(--cg-text)]">NHFS 2025 Facility Readiness (Populated 37/37):</strong>{" "}
+            The FMOH / NBS National Health Facility Survey 2025 Report publishes state tables 3.1, 3.3,
+            3.11, 3.15 and 5.16 for all 36 states + FCT. These are the current readiness figures in the app.
           </li>
           <li>
             <strong className="text-[var(--cg-text)]">New disease and medicine tables (Added Dec 25, 2026):</strong>{" "}
-            HIV 2025 state estimates come from the NASCP HIV Health Sector Program Report 2025, Table 8.4 (PDF p.96);
-            measles Jan-Oct 2026 from the NCDC Measles Situation Report October 2026, Table 2 (p.1); Lassa fever Week 1-50
-            2026 from the NCDC Lassa Fever Situation Report Epi Week 50 2026, Table 3 (p.4); child nutrition from the
-            2025-26 Mini DHS state file; child mortality from the 2024 NDHS state file; and magnesium sulphate, bag and
-            mask, basic delivery equipment and LLIN availability from NHFS 2025 Tables 3.11 and 3.13. TB and diphtheria
-            were not added as state tables because I did not find a complete 37-state published table in the sources I
-            checked: the NTBLCP/ASLM TB slides give only top states, and the IFRC diphtheria summary gives only leading
+            HIV 2025 state estimates come from the NASCP HIV Health Sector Program Report 2025, Table 8.4
+            (PDF p.96); measles Jan-Oct 2026 from the NCDC Measles Situation Report October 2026, Table 2
+            (p.1); Lassa fever Week 1-50 2026 from the NCDC Lassa Fever Situation Report Epi Week 50 2026,
+            Table 3 (p.4); child nutrition from the 2025-26 Mini DHS state file; child mortality from the 2024
+            NDHS state file; and magnesium sulphate, bag and mask, basic delivery equipment and LLIN
+            availability from NHFS 2025 Tables 3.11 and 3.13. TB and diphtheria were not added as state
+            tables because I did not find a complete 37-state published table in the sources I checked: the
+            NTBLCP/ASLM TB slides give only top states, and the IFRC diphtheria summary gives only leading
             states.
           </li>
           <li>

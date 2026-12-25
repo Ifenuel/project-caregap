@@ -16,7 +16,6 @@ import type { LgaRecord, StateMetricGroup, StateRecord, ThemeMode } from "../typ
 import {
   fmtDec,
   fmtInt,
-  fmtNairaCompact,
   fmtNairaPerPerson,
   fmtPct,
   fmtPopCompact,
@@ -35,10 +34,10 @@ interface Props {
 
 const GROUPS: { id: StateMetricGroup; label: string; hint: string }[] = [
   { id: "insurance", label: "Insurance", hint: "Q3 2026 enrolment" },
-  { id: "facilities", label: "Facilities", hint: "Access, readiness, workforce" },
-  { id: "budget", label: "Budget", hint: "2026 financing & OOP" },
+  { id: "facilities", label: "Facilities", hint: "Access & readiness" },
+  { id: "budget", label: "Out-of-Pocket", hint: "2025–26 household costs" },
   { id: "population", label: "Population", hint: "2023 NBS baseline & ranks" },
-  { id: "diseases", label: "Diseases", hint: "Immunization, malaria, cholera" },
+  { id: "diseases", label: "Diseases", hint: "Immunization & malaria" },
 ];
 
 const NATIONAL_POP = 221_250_127;
@@ -244,17 +243,12 @@ export function StateProfile({
     const zoneStates = states.filter((s) => s.zone === st.zone);
     const zonePop = zoneStates.reduce((a, s) => a + s.population_2023, 0);
     const zoneIns = zoneStates.reduce((a, s) => a + (s.insurance_enrolled_q3_2026 ?? 0), 0);
-    const b26 = states.filter((s) => s.approved_budget_2026_naira !== null);
-    const b26Total = b26.reduce((a, s) => a + (s.approved_budget_2026_naira ?? 0), 0);
-    const b26Pop = b26.reduce((a, s) => a + s.population_2023, 0);
     const totalFac = states.reduce((a, s) => a + s.facilities_total, 0);
     return {
       totalPop,
       nationalInsPct: (ins26 / totalPop) * 100,
       zoneInsPct: zonePop > 0 ? (zoneIns / zonePop) * 100 : null,
       zoneStates: zoneStates.length,
-      nationalBudgetPP: b26Pop > 0 ? b26Total / b26Pop : null,
-      budgetStates: b26.length,
       nationalFacPer100k: (totalFac / totalPop) * 100_000,
     };
   }, [states, st]);
@@ -291,11 +285,6 @@ export function StateProfile({
   const covPP =
     st.insurance_coverage_pct_q3_2026 !== null && cov25 !== null ? st.insurance_coverage_pct_q3_2026 - cov25 : null;
 
-  const budgetYoY =
-    st.approved_budget_2026_naira !== null && st.approved_budget_2025_naira
-      ? ((st.approved_budget_2026_naira - st.approved_budget_2025_naira) / st.approved_budget_2025_naira) * 100
-      : null;
-
   const popShare = (st.population_2023 / bench.totalPop) * 100;
   const zoneStates = states.filter((s) => s.zone === st.zone);
   const zonePop = zoneStates.reduce((a, s) => a + s.population_2023, 0);
@@ -313,12 +302,9 @@ export function StateProfile({
       note: "WHO 2026 · " + fmtDec(st.facilities_per_100k) + " / 100k",
     },
     {
-      label: "2026 budget / person",
-      value: fmtNairaPerPerson(st.budget_2026_per_person_naira),
-      note:
-        st.approved_budget_2026_naira !== null
-          ? "Approved " + fmtNairaCompact(st.approved_budget_2026_naira)
-          : "2026 budget unpublished",
+      label: "Out-of-pocket / person",
+      value: fmtNairaPerPerson(st.oop_total_per_capita_2025_26_naira),
+      note: "2025–26 Mini DHS",
     },
   ];
 
@@ -488,21 +474,13 @@ export function StateProfile({
           " · NGO " + fmtInt(st.ownership_ngo) + " · Unknown " + fmtInt(st.ownership_unknown),
       },
     ];
-    const workforce: { label: string; v: number | null }[] = [
-      { label: "Doctors", v: st.doctors_in_post_2026 },
-      { label: "Nurses", v: st.nurses_in_post_2026 },
-      { label: "Midwives", v: st.midwives_in_post_2026 },
-      { label: "Pharmacists", v: st.pharmacists_in_post_2026 },
-      { label: "Laboratory scientists", v: st.lab_scientists_in_post_2026 },
-      { label: "Community health workers", v: st.chws_in_post_2026 },
-    ];
     const lgaTotal = stateLgas.reduce((a, l) => a + l.total, 0);
     return (
       <PanelShell
         id="facilities"
-        title={"Health Facilities, Readiness & Workforce — " + st.state}
-        subtitle="Geolocated facilities by level, NHFS 2025 facility readiness, JAR 2026 workforce in post, and the LGA breakdown."
-        footer="Sources: FMOH NHFR base via GRID3 NGA Health Facilities v4.0 (Oct 2026) with unmatched WHO Africa RDHUB (Dec 2026) supplement · FMOH / NBS National Health Facility Survey (NHFS) 2025 Report, Tables 3.1, 3.3, 3.11, 3.15 and 5.16 · FMOH JAR 2026 Statistical Book, Chapter 13.4 State Summary Scorecards (PDF pp. 196–231), Q1–Q3 2026. Facility presence is not a measure of quality or readiness. Unreported workforce cells stay blank (—)."
+        title={"Health Facilities & Readiness — " + st.state}
+        subtitle="Geolocated facilities by level, NHFS 2025 facility readiness, and the LGA breakdown."
+        footer="Sources: FMOH NHFR base via GRID3 NGA Health Facilities v4.0 (Oct 2026) with unmatched WHO Africa RDHUB (Dec 2026) supplement · FMOH / NBS National Health Facility Survey (NHFS) 2025 Report, Tables 3.1, 3.3, 3.11, 3.15 and 5.16. Facility presence is not a measure of quality or readiness."
       >
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3">
@@ -530,61 +508,23 @@ export function StateProfile({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div>
-            <SubHead title="Facility readiness (NHFS 2025)" note="Share of surveyed facilities meeting each readiness criterion" />
-            <BarList
-              color={accent}
-              format={(v) => fmtPct(v)}
-              items={[
-                { label: "Essential drugs — all facilities", value: st.nhfs_2025_essential_drugs_pct },
-                { label: "Essential drugs — primary", value: st.nhfs_2025_essential_drugs_primary_pct },
-                { label: "Essential drugs — secondary", value: st.nhfs_2025_essential_drugs_secondary_pct },
-                { label: "Basic medical equipment", value: st.nhfs_2025_basic_equipment_pct },
-                { label: "Antenatal care services", value: st.nhfs_2025_anc_services_pct },
-                { label: "Oxytocin available — all facilities", value: st.nhfs_2025_oxytocin_total_pct },
-                { label: "Skilled birth attendant incl. CHEW — all", value: st.nhfs_2025_sba_including_chew_total_pct },
-                { label: "Skilled birth attendant incl. CHEW — primary", value: st.nhfs_2025_sba_including_chew_primary_pct },
-                { label: "Skilled birth attendant incl. CHEW — secondary", value: st.nhfs_2025_sba_including_chew_secondary_pct },
-              ]}
-            />
-          </div>
-          <div>
-            <SubHead
-              title="Health workforce in post (JAR 2026)"
-              note={
-                "Reporting status: " + (st.workforce_2026_reporting_status ?? "—") +
-                (st.workforce_2026_source_page ? " · " + st.workforce_2026_source_page : "")
-              }
-            />
-            <div className="border border-[var(--cg-border)] rounded-[2px] overflow-hidden">
-              <table className="w-full text-left border-collapse text-xs">
-                <caption className="sr-only">{"Health workforce in post for " + st.state + ", Q1–Q3 2026"}</caption>
-                <thead>
-                  <tr className="bg-[var(--cg-surface-alt)] border-b border-[var(--cg-border)] text-[11px] font-semibold uppercase tracking-wider text-[var(--cg-text-muted)]">
-                    <th scope="col" className="py-2 px-3">Cadre</th>
-                    <th scope="col" className="py-2 px-3 text-right">In post</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--cg-border)]">
-                  {workforce.map((w) => (
-                    <tr key={w.label}>
-                      <td className="py-2 px-3 text-[var(--cg-text)]">{w.label}</td>
-                      <td className="py-2 px-3 text-right font-mono-data text-[var(--cg-text)]">{fmtInt(w.v)}</td>
-                    </tr>
-                  ))}
-                  <tr className="bg-[var(--cg-surface-alt)]">
-                    <td className="py-2 px-3 text-[var(--cg-text)]">Doctors per 10,000 people</td>
-                    <td className="py-2 px-3 text-right font-mono-data font-semibold text-[var(--cg-text)]">{fmtDec(st.doctors_per_10k_pop_2026)}</td>
-                  </tr>
-                  <tr className="bg-[var(--cg-surface-alt)]">
-                    <td className="py-2 px-3 text-[var(--cg-text)]">Nurses &amp; midwives per 10,000 people</td>
-                    <td className="py-2 px-3 text-right font-mono-data font-semibold text-[var(--cg-text)]">{fmtDec(st.nurses_midwives_per_10k_pop_2026)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+        <div>
+          <SubHead title="Facility readiness (NHFS 2025)" note="Share of surveyed facilities meeting each readiness criterion. Published for all 37 states." />
+          <BarList
+            color={accent}
+            format={(v) => fmtPct(v)}
+            items={[
+              { label: "Essential drugs — all facilities", value: st.nhfs_2025_essential_drugs_pct },
+              { label: "Essential drugs — primary", value: st.nhfs_2025_essential_drugs_primary_pct },
+              { label: "Essential drugs — secondary", value: st.nhfs_2025_essential_drugs_secondary_pct },
+              { label: "Basic medical equipment", value: st.nhfs_2025_basic_equipment_pct },
+              { label: "Antenatal care services", value: st.nhfs_2025_anc_services_pct },
+              { label: "Oxytocin available — all facilities", value: st.nhfs_2025_oxytocin_total_pct },
+              { label: "Skilled birth attendant incl. CHEW — all", value: st.nhfs_2025_sba_including_chew_total_pct },
+              { label: "Skilled birth attendant incl. CHEW — primary", value: st.nhfs_2025_sba_including_chew_primary_pct },
+              { label: "Skilled birth attendant incl. CHEW — secondary", value: st.nhfs_2025_sba_including_chew_secondary_pct },
+            ]}
+          />
         </div>
 
         <div>
@@ -629,70 +569,6 @@ export function StateProfile({
   };
 
   const budgetPanel = () => {
-    const rows: Row[] = [
-      {
-        label: "Approved state health budget",
-        period: st.budget_2026_year ?? "2026",
-        value: fmtNairaCompact(st.approved_budget_2026_naira),
-        source: st.budget_2026_source
-          ? st.budget_2026_source + (st.budget_2026_source_page ? " · " + st.budget_2026_source_page : "")
-          : "Not published in BudgIT Nov 2026 or an official 2026 state health budget table",
-        emphasis: true,
-      },
-      {
-        label: "2026 budget per person",
-        period: "2026 / 2023",
-        value: fmtNairaPerPerson(st.budget_2026_per_person_naira),
-        source:
-          "Approved 2026 budget ÷ 2023 NBS population · national (" + bench.budgetStates +
-          " reporting states, population-weighted) " + fmtNairaPerPerson(bench.nationalBudgetPP),
-        emphasis: true,
-      },
-      {
-        label: "H1 actual health spending",
-        period: st.spending_h1_2026_year ?? "H1 2026",
-        value: fmtNairaCompact(st.spending_h1_2026_naira),
-        source: st.spending_h1_2026_source_page
-          ? "BudgIT Subnational Report (Nov 2026) · " + st.spending_h1_2026_source_page
-          : "No H1 2026 spending figure published as of December 2026",
-      },
-      {
-        label: "H1 spending per person",
-        period: "H1 2026",
-        value: fmtNairaPerPerson(st.spending_h1_2026_per_person_naira),
-        source: "H1 2026 actual spending ÷ 2023 NBS population",
-      },
-      {
-        label: "H1 budget execution",
-        period: "H1 2026",
-        value: fmtPct(st.h1_2026_execution_pct),
-        source: "H1 2026 actual spending ÷ approved 2026 budget",
-      },
-      {
-        label: "Health share of H1 spending",
-        period: "H1 2026",
-        value: fmtPct(st.health_fiscal_priority_h1_2026_pct),
-        source: "Health fiscal priority, BudgIT Subnational Report (Nov 2026)",
-      },
-      {
-        label: "Approved state health budget (prior year)",
-        period: "2025",
-        value: fmtNairaCompact(st.approved_budget_2025_naira),
-        source: "BudgIT Subnational Report (Nov 2026) · PDF p. 25 (Table 5)",
-      },
-      {
-        label: "Change in approved budget",
-        period: "2025 → 2026",
-        value: signed(budgetYoY, (n) => n.toFixed(2) + "%"),
-        source: "Nominal change; not adjusted for inflation",
-      },
-      {
-        label: "H1 actual health spending (prior year)",
-        period: "H1 2025",
-        value: fmtNairaCompact(st.spending_h1_2025_naira),
-        source: "BudgIT Subnational Report (Nov 2026) · PDF p. 26 (Table 5)",
-      },
-    ];
     const oopRows: Row[] = [
       { label: "Total OOP health spending per capita", period: "2025–26", value: fmtNairaPerPerson(st.oop_total_per_capita_2025_26_naira), source: "Mini DHS Table 17 · source national average ₦70,319", emphasis: true },
       { label: "Outpatient OOP per capita", period: "2025–26", value: fmtNairaPerPerson(st.oop_outpatient_per_capita_2025_26_naira), source: "Mini DHS Table 17" },
@@ -701,55 +577,42 @@ export function StateProfile({
       { label: "Total OOP per capita — male", period: "2025–26", value: fmtNairaPerPerson(st.oop_male_total_per_capita_2025_26_naira), source: "Mini DHS Table 17" },
     ];
     const chart = [
-      { name: "Approved 2025", value: st.approved_budget_2025_naira },
-      { name: "Approved 2026", value: st.approved_budget_2026_naira },
-      { name: "H1 2025 spent", value: st.spending_h1_2025_naira },
-      { name: "H1 2026 spent", value: st.spending_h1_2026_naira },
-    ].map((c) => ({ ...c, bn: c.value === null ? null : c.value / 1e9 }));
+      { name: "Total", value: st.oop_total_per_capita_2025_26_naira },
+      { name: "Outpatient", value: st.oop_outpatient_per_capita_2025_26_naira },
+      { name: "Inpatient", value: st.oop_inpatient_per_capita_2025_26_naira },
+      { name: "Female", value: st.oop_female_total_per_capita_2025_26_naira },
+      { name: "Male", value: st.oop_male_total_per_capita_2025_26_naira },
+    ];
     return (
       <PanelShell
         id="budget"
-        title={"Health Budget, Spending & Out-of-Pocket Costs — " + st.state}
-        subtitle="Approved 2026 state health budget, H1 2026 execution, prior-year comparison, and household out-of-pocket spending."
-        footer="Sources: BudgIT Subnational Health Expenditure Report (Nov 2026), PDF pp. 25–26 (Table 5) · Osun State Government Q1 2026 Budget Implementation Report, PDF p. 17 (Table 4) · NPC / FMOH / ICF 2025–26 Nigeria Mini DHS Key Indicators Report (PR166), PDF p. 40 (Table 17). FCT and Rivers 2026 budgets, and FCT, Rivers and Osun H1 2026 spending, are unpublished and shown as —."
+        title={"Household Out-of-Pocket Health Spending — " + st.state}
+        subtitle="Annual per-capita household health spending from the 2025–26 Nigeria Mini DHS."
+        footer="Source: NPC / FMOH / ICF 2025–26 Nigeria Mini DHS Key Indicators Report (PR166), PDF p. 40 (Table 17). State figures are published for all 37 states."
       >
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3">
-            <SubHead title="State health financing ledger" />
-            <MetricTable rows={rows} caption={"Health financing for " + st.state} />
+            <SubHead title="Out-of-pocket spending ledger" />
+            <MetricTable rows={oopRows} caption={"Out-of-pocket health spending for " + st.state} />
           </div>
           <div className="lg:col-span-2">
-            <SubHead title="Budget vs H1 spending" note="₦ billion, nominal. Unpublished values are omitted." />
+            <SubHead title="Spending per person by category" note="₦ per year, 2025–26 Mini DHS" />
             <div className="h-[250px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart} margin={{ top: 12, right: 8, left: 0, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="2 2" stroke={gridColor} vertical={false} />
                   <XAxis dataKey="name" tick={{ fill: textColor, fontSize: 10 }} stroke={gridColor} interval={0} />
-                  <YAxis tick={axisTick} stroke={gridColor} width={44} />
-                  <Tooltip
-                    contentStyle={tooltipStyle}
-                    formatter={(_v: unknown, _n: unknown, item: { payload?: { value: number | null } }) => [
-                      fmtNairaCompact(item?.payload?.value ?? null),
-                      "Amount",
-                    ]}
-                  />
-                  <Bar dataKey="bn" radius={[1, 1, 0, 0]} isAnimationActive={false}>
+                  <YAxis tick={axisTick} stroke={gridColor} width={44} tickFormatter={(v: number) => `₦${Math.round(v / 1000)}k`} />
+                  <Tooltip contentStyle={tooltipStyle} formatter={(v: unknown) => [fmtNairaPerPerson(Number(v)), "Per person"]} />
+                  <Bar dataKey="value" radius={[1, 1, 0, 0]} isAnimationActive={false}>
                     {chart.map((c, i) => (
-                      <Cell key={c.name} fill={i < 2 ? accent : secondary} />
+                      <Cell key={c.name} fill={i === 0 ? accent : secondary} />
                     ))}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: accent }} />Approved budget</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 inline-block" style={{ backgroundColor: secondary }} />H1 actual spending</span>
-            </div>
           </div>
-        </div>
-        <div>
-          <SubHead title="Household out-of-pocket (OOP) health spending" note="Annual per-capita spending, 2025–26 Mini DHS" />
-          <MetricTable rows={oopRows} caption={"Out-of-pocket health spending for " + st.state} />
         </div>
       </PanelShell>
     );
@@ -763,16 +626,13 @@ export function StateProfile({
       { label: "Share of " + st.zone + " zone population", period: "2023", value: fmtPct(zonePop > 0 ? (st.population_2023 / zonePop) * 100 : null), source: st.zone + " zone total " + fmtInt(zonePop) + " (" + zoneStates.length + " states)" },
       { label: "Local government areas", period: "2026", value: fmtInt(stateLgas.length), source: "LGA reference list (774 LGAs nationally)" },
       { label: "Facilities per 100,000 people", period: "2026 / 2023", value: fmtDec(st.facilities_per_100k), source: "FMOH NHFR base (GRID3 v4.0 Oct 2026) + WHO RDHUB Dec 2026 supplement ÷ 2023 population · national " + fmtDec(bench.nationalFacPer100k) },
-      { label: "Doctors per 10,000 people", period: "Q1–Q3 2026", value: fmtDec(st.doctors_per_10k_pop_2026), source: "JAR 2026 Statistical Book, Chapter 13.4 scorecards" },
-      { label: "Nurses & midwives per 10,000 people", period: "Q1–Q3 2026", value: fmtDec(st.nurses_midwives_per_10k_pop_2026), source: "JAR 2026 Statistical Book, Chapter 13.4 scorecards" },
       { label: "Not enrolled in health insurance", period: "Q3 2026", value: fmtInt(st.uninsured_people_q3_2026_vs_2023_pop), source: "2023 NBS population − Q3 2026 enrolment (JAR 2026 Fig. 175)" },
     ];
     const ranks = [
       { label: "Population (2023)", pick: (s: StateRecord) => s.population_2023 as number | null },
       { label: "Insurance coverage (Q3 2026)", pick: (s: StateRecord) => s.insurance_coverage_pct_q3_2026 },
       { label: "Facilities per 100k (2026)", pick: (s: StateRecord) => s.facilities_per_100k },
-      { label: "2026 budget per person", pick: (s: StateRecord) => s.budget_2026_per_person_naira },
-      { label: "Doctors per 10k (Q1–Q3 2026)", pick: (s: StateRecord) => s.doctors_per_10k_pop_2026 },
+      { label: "Out-of-pocket / person (2025–26)", pick: (s: StateRecord) => s.oop_total_per_capita_2025_26_naira },
       { label: "Fully vaccinated, 8 basic antigens (2025–26)", pick: (s: StateRecord) => s.vacc_fully_basic_2025_pct },
     ].map((r) => ({
       label: r.label,
@@ -784,7 +644,7 @@ export function StateProfile({
         id="population"
         title={"Population & Relative Position — " + st.state}
         subtitle="2023 NBS projected population, per-capita access ratios, and the state's rank nationally and within its geopolitical zone."
-        footer="Sources: NBS Demographic Bulletin 2023 population projections · FMOH NHFR base via GRID3 v4.0 (Oct 2026) + WHO RDHUB (Dec 2026) supplement · JAR 2026 Fig. 175 and Chapter 13.4 scorecards · 2025–26 Mini DHS. Ranks are descending (1 = highest value) and count only states with a published value."
+        footer="Sources: NBS Demographic Bulletin 2023 population projections · FMOH NHFR base via GRID3 v4.0 (Oct 2026) + WHO RDHUB (Dec 2026) supplement · JAR 2026 Fig. 175 · 2025–26 Mini DHS. Ranks are descending (1 = highest value) across all 37 states."
       >
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
@@ -792,7 +652,7 @@ export function StateProfile({
             <MetricTable rows={rows} caption={"Population profile for " + st.state} />
           </div>
           <div>
-            <SubHead title="Rankings" note={"National (of reporting states) and within " + st.zone} />
+            <SubHead title="Rankings" note={"National and within " + st.zone} />
             <div className="border border-[var(--cg-border)] rounded-[2px] overflow-hidden">
               <table className="w-full text-left border-collapse text-xs">
                 <caption className="sr-only">{"Rankings for " + st.state}</caption>
@@ -845,23 +705,15 @@ export function StateProfile({
       { label: "Households with at least one ITN", period: "2025", value: fmtPct(st.malaria_hh_with_itn_2025_pct, 1), source: "2025 NMIS Key Indicators Report (fieldwork Aug–Nov 2025), PDF p. 3" },
       { label: "Children under 5 who slept under an ITN", period: "2025", value: fmtPct(st.malaria_u5_slept_itn_2025_pct, 1), source: "2025 NMIS Key Indicators Report, PDF p. 3" },
       { label: "Pregnant women receiving IPTp 3+ doses", period: "2024", value: fmtPct(st.malaria_iptp_3plus_2024_pct, 1), source: "2024 NDHS" },
-      { label: "Under-5 fever: advice or treatment sought", period: "2024", value: fmtPct(st.malaria_u5_fever_treatment_sought_2024_pct, 1), source: "2024 NDHS · suppressed by DHS for small samples (Kwara, Ondo)" },
-      { label: "Under-5 fever: took ACT", period: "2024", value: fmtPct(st.malaria_u5_fever_took_act_2024_pct, 1), source: "2024 NDHS · suppressed by DHS for small samples (8 states)" },
       { label: "Malaria prevalence, children 6–59 months (microscopy)", period: "2025", value: fmtPct(st.malaria_prevalence_microscopy_2025_pct, 1), source: "2025 NMIS Key Indicators Report, PDF p. 4" },
       { label: "Malaria prevalence, children 6–59 months (RDT)", period: "2025", value: fmtPct(st.malaria_prevalence_rdt_2025_pct, 1), source: "2025 NMIS Key Indicators Report, PDF p. 4" },
-    ];
-    const cholRows: Row[] = [
-      { label: "Suspected cholera cases", period: "Epi Week 1–9, 2025", value: fmtInt(st.cholera_suspected_cases_2025_w09), source: "NCDC Cholera Situation Report, Epi Week 9 2025 · PDF p. 6 (Table 7)", emphasis: true },
-      { label: "Cholera deaths", period: "Epi Week 1–9, 2025", value: fmtInt(st.cholera_deaths_2025_w09), source: "NCDC Epi Week 9 2025, Table 7" },
-      { label: "Case fatality ratio", period: "Epi Week 1–9, 2025", value: fmtPct(st.cholera_cfr_2025_w09_pct, 1), source: "NCDC Epi Week 9 2025, Table 7 · national 2.4%" },
-      { label: "Outbreak status", period: "Epi Week 1–9, 2025", value: st.cholera_outbreak_status_2025_w09 ?? "—", source: "NCDC Epi Week 9 2025, Table 7" },
     ];
     return (
       <PanelShell
         id="diseases"
         title={"Disease & Immunization Indicators — " + st.state}
-        subtitle="Childhood immunization, malaria prevention, treatment and prevalence, and cholera surveillance for this state."
-        footer="Sources: 2025–26 Nigeria Mini DHS and 2024 NDHS subnational immunization (HDX / DHS Program) · 2025 Nigeria Malaria Indicator Survey Key Indicators Report, PDF pp. 3–4 (ITN ownership/use and prevalence) · 2024 NDHS select malaria indicators (IPTp and fever treatment) · NCDC Cholera Situation Report Epi Week 9, 2025 (latest public state-level table, as of 2 March 2025), PDF p. 6 (Table 7). NCDC Weekly Epidemiological Report Week 35, 2026 publishes only national totals for 2026 (3,810 suspected cases, 58 deaths YTD). DHS-suppressed values and states not listed in the NCDC cholera table are shown as —, not zero."
+        subtitle="Childhood immunization and malaria prevention and prevalence for this state."
+        footer="Sources: 2025–26 Nigeria Mini DHS and 2024 NDHS subnational immunization (HDX / DHS Program) · 2025 Nigeria Malaria Indicator Survey Key Indicators Report, PDF pp. 3–4 (ITN ownership/use and prevalence) · 2024 NDHS IPTp 3+ doses. Every indicator shown is published for all 37 states."
       >
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           <div className="lg:col-span-3">
@@ -888,15 +740,9 @@ export function StateProfile({
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div>
-            <SubHead title="Malaria prevention, treatment & prevalence" />
-            <MetricTable rows={malRows} caption={"Malaria indicators for " + st.state} />
-          </div>
-          <div>
-            <SubHead title="Cholera surveillance" note="Latest public state table, Epi Week 1–9 2025" />
-            <MetricTable rows={cholRows} caption={"Cholera indicators for " + st.state} />
-          </div>
+        <div>
+          <SubHead title="Malaria prevention & prevalence" note="Published for all 37 states" />
+          <MetricTable rows={malRows} caption={"Malaria indicators for " + st.state} />
         </div>
       </PanelShell>
     );
