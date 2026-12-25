@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
-  FacilityRow,
   LgaRecord,
   StateRecord,
   SummaryData,
   TabId,
   ThemeMode,
 } from "./types";
-import { loadCoreData, loadFacilitiesCsv } from "./utils/csvLoader";
+import { loadCoreData } from "./utils/csvLoader";
 import {
   VALID_COORDS,
   VALID_LEVELS,
@@ -71,11 +70,6 @@ export function App() {
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Lazy-loaded facility CSV state for Facility Search
-  const [facilities, setFacilities] = useState<FacilityRow[] | null>(null);
-  const [facilitiesLoading, setFacilitiesLoading] = useState<boolean>(false);
-  const [facilitiesError, setFacilitiesError] = useState<string | null>(null);
-
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "dark") {
@@ -96,7 +90,7 @@ export function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Load core star-schema CSVs directly in the browser on mount
+  // Load core data on mount
   useEffect(() => {
     let cancelled = false;
     async function init() {
@@ -124,26 +118,6 @@ export function App() {
       cancelled = true;
     };
   }, []);
-
-  const fetchFacilitiesIfNeeded = useCallback(async () => {
-    if (facilities !== null || facilitiesLoading) return;
-    try {
-      setFacilitiesLoading(true);
-      setFacilitiesError(null);
-      const rows = await loadFacilitiesCsv();
-      setFacilities(rows);
-    } catch {
-      setFacilitiesError("Could not load dim_facility.csv. Please try again.");
-    } finally {
-      setFacilitiesLoading(false);
-    }
-  }, [facilities, facilitiesLoading]);
-
-  useEffect(() => {
-    if (urlState.tab === "search" && facilities === null && !facilitiesLoading && !facilitiesError) {
-      void fetchFacilitiesIfNeeded();
-    }
-  }, [urlState.tab, facilities, facilitiesLoading, facilitiesError, fetchFacilitiesIfNeeded]);
 
   const updateUrl = useCallback((updates: Record<string, string | number | null>) => {
     const sp = new URLSearchParams(window.location.search);
@@ -253,10 +227,10 @@ export function App() {
         {loading ? (
           <div className="bg-[var(--cg-surface)] border border-[var(--cg-border)] rounded-[2px] p-10 text-center">
             <p className="text-sm font-semibold text-[var(--cg-text)]">
-              Loading CareGap NG CSV tables...
+              Loading CareGap NG data...
             </p>
             <p className="mt-1 text-xs text-[var(--cg-text-muted)]">
-              Parsing official state, population, financing, insurance, and readiness datasets in your browser.
+              Loading state, population, financing, insurance, and readiness data.
             </p>
           </div>
         ) : errorMsg || !summary ? (
@@ -307,9 +281,6 @@ export function App() {
               <FacilitySearch
                 states={states}
                 lgas={lgas}
-                facilities={facilities}
-                facilitiesLoading={facilitiesLoading}
-                facilitiesError={facilitiesError}
                 query={urlState.q}
                 stateCode={urlState.searchState}
                 lga={urlState.lga}
@@ -317,10 +288,6 @@ export function App() {
                 level={urlState.level}
                 coordStatus={urlState.coord}
                 page={urlState.page}
-                onRetryLoad={() => {
-                  setFacilitiesError(null);
-                  void fetchFacilitiesIfNeeded();
-                }}
                 onUpdateParams={(updates) => {
                   const mapped: Record<string, string | number | null> = { ...updates };
                   if ("state" in updates) {
