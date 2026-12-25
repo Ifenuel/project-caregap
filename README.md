@@ -81,7 +81,7 @@ The web app uses a light and dark IBM Carbon-style theme. It has six pages:
 - **State Profile:** State selector, headline indicators, insurance and budget panels, facility readiness (NHFS 2025), health workforce, out-of-pocket spending, disease and immunization indicators, and source notes for the selected state.
 - **Nigeria Map:** Interactive 37-state choropleth on keyless OpenStreetMap tiles. Switch between eight metrics (insurance coverage, enrolment, facility density, population, approved budget, budget per person, H1 spending per person, and essential drugs). Click any state to see its figures and LGA facility table.
 - **Facility Search:** Search and filter all 57,015 merged facilities from the CSV shards, with state, LGA, level, ownership, and coordinate status filters, URL-persisted filters, desktop table, and mobile cards.
-- **Diseases & Drugs:** HIV, measles, Lassa fever, malaria, child nutrition, child survival and medicine availability charts, a 33-indicator data completeness view, a cross-disease ranking, a two-state comparison table, and state lookup.
+- **Diseases & Drugs:** HIV, measles, Lassa fever, malaria, child nutrition, child survival and medicine availability charts, a 34-indicator data completeness view, a cross-disease ranking, a two-state comparison table, and state lookup.
 - **Notes & Sources:** Core analytical rule, data gap log, metric definitions, and automated validation report.
 
 ## Repository layout
