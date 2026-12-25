@@ -70,7 +70,7 @@ The Python pipeline produces a star schema in `data/`:
 - **Some facility metadata is missing.** 15.57% of ownership values are Unknown, 56.59% of operating status values are blank, 2.68% of facility types are blank, and 10,332 facilities have no valid coordinates. I do not assume unknown ownership is public.
 - **Population denominator lag:** Per-person budget, spending, facility, and insurance figures use NBS 2023 state projections because no newer official NBS state-level projection datasheet has been published.
 - **Partial budget and spending coverage:** Approved 2026 budgets cover 35 states. H1 2026 spending covers 34 states. Blank values are never treated as zero.
-- **Malaria treatment and IPTp are from 2024 NDHS.** The 2025 NMIS Key Indicators Report publishes state tables for ITN ownership/use and prevalence only. Cholera state data is from Epi Week 9, 2025 because no newer public state-level table was found; 2026 NCDC reports give national totals only.
+- **Malaria treatment and IPTp are from 2024 NDHS.** The 2025 NMIS Key Indicators Report publishes state tables for ITN ownership/use and prevalence only. Cholera state data is from Epi Week 9, 2025 because no newer public state-level table was found; 2026 NCDC reports give national totals only. The Diseases & Drugs page shows only measures published for all 37 states, so TB, diphtheria, cholera, under-5 malaria treatment, doctors in post and health budgets are left off that page. Their tables remain in the data files and Notes page.
 - **No LGA population or synthetic boundaries:** NBS Demographic Bulletin 2023 publishes state-level totals only. The map and tables show LGA facility counts without fabricated LGA per-capita ratios or synthetic boundary polygons.
 
 ## Web app
@@ -81,7 +81,7 @@ The web app uses a light and dark IBM Carbon-style theme. It has six pages:
 - **State Profile:** State selector, headline indicators, insurance and budget panels, facility readiness (NHFS 2025), health workforce, out-of-pocket spending, disease and immunization indicators, and source notes for the selected state.
 - **Nigeria Map:** Interactive 37-state choropleth on keyless OpenStreetMap tiles. Switch between eight metrics (insurance coverage, enrolment, facility density, population, approved budget, budget per person, H1 spending per person, and essential drugs). Click any state to see its figures and LGA facility table.
 - **Facility Search:** Search and filter all 57,015 merged facilities from the CSV shards, with state, LGA, level, ownership, and coordinate status filters, URL-persisted filters, desktop table, and mobile cards.
-- **Diseases & Drugs:** HIV, measles, Lassa fever, malaria, child nutrition, child survival and medicine availability charts, a 34-indicator data completeness view, a cross-disease ranking, a two-state comparison table, and state lookup.
+- **Diseases & Drugs:** HIV, measles, Lassa fever, malaria, child nutrition, child survival and medicine availability charts, a cross-disease ranking, a two-state comparison table, and state lookup. Every measure on this page is published for all 37 states.
 - **Notes & Sources:** Core analytical rule, data gap log, metric definitions, and automated validation report.
 
 ## Repository layout
