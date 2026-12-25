@@ -60,6 +60,8 @@ The Python pipeline produces a star schema in `data/`:
 - **Budget versus actual mid-year spending:** Across 35 reporting states, approved 2026 health budgets average ₦14,869 per person, while actual H1 2026 spending averages ₦3,017 per person across 34 states (20.24% of annual budgets). Lagos (₦8,717 per person) and Bayelsa (₦7,621 per person) led mid-year spending, while Akwa Ibom (₦77 per person) and Cross River (₦323 per person) spent the least.
 - **Facility readiness (NHFS 2025):** National averages across surveyed facilities are 37.4% for essential drugs, 36.9% for basic medical equipment, 52.6% for ANC services, 40.4% for oxytocin availability, and 65.6% for skilled birth attendants including CHEW. State readiness bars in each State Profile show these indicators separately from facility counts.
 - **Malaria (2025 NMIS):** 53.7% of households own at least one ITN and 44.9% of children under 5 slept under one. Malaria prevalence among children 6–59 months is 35.1% by RDT and 15.2% by microscopy; prevalence ranges from 2.6% in Lagos to 31.2% in Ebonyi by microscopy.
+- **Malaria by state (2025 NMIS):** Prevalence by RDT is highest in Ebonyi (67.7%), Zamfara (63.9%) and Taraba (52.3%). Net use by children under 5 is lowest in Ekiti (9.4%), Imo (9.9%) and Enugu (12.3%).
+- **Cross-disease comparison:** I ranked all 37 states on seven disease measures using rates per 100,000 people (HIV, new HIV, measles, Lassa, stunting, under-five mortality and malaria). Bauchi and Zamfara each appear in the worst 10 on 5 of the 7 measures. Adamawa, Kebbi, Sokoto and Taraba each appear on 4.
 - **Cholera:** The latest public state table is Epi Week 1–9, 2025: 1,149 suspected cases and 28 deaths across 25 reporting states. NCDC reports 3,810 suspected cases and 58 deaths nationally for 2026 up to Epi Week 35.
 
 ## Limits
@@ -73,12 +75,13 @@ The Python pipeline produces a star schema in `data/`:
 
 ## Web app
 
-The web app uses a light and dark IBM Carbon-style theme. It has five pages:
+The web app uses a light and dark IBM Carbon-style theme. It has six pages:
 
 - **National Overview:** Geopolitical zone filter with live KPI recalculation, a budget-versus-spending bar chart, an access-versus-insurance scatter plot, and a sortable 37-state ranking table. Charts and state rows link to the State Profile.
 - **State Profile:** State selector, headline indicators, insurance and budget panels, facility readiness (NHFS 2025), health workforce, out-of-pocket spending, disease and immunization indicators, and source notes for the selected state.
 - **Nigeria Map:** Interactive 37-state choropleth on keyless OpenStreetMap tiles. Switch between eight metrics (insurance coverage, enrolment, facility density, population, approved budget, budget per person, H1 spending per person, and essential drugs). Click any state to see its figures and LGA facility table.
 - **Facility Search:** Search and filter all 57,015 merged facilities from the CSV shards, with state, LGA, level, ownership, and coordinate status filters, URL-persisted filters, desktop table, and mobile cards.
+- **Diseases & Drugs:** HIV, measles, Lassa fever, malaria, child nutrition, child survival and medicine availability charts, a 33-indicator data completeness view, a cross-disease ranking, a two-state comparison table, and state lookup.
 - **Notes & Sources:** Core analytical rule, data gap log, metric definitions, and automated validation report.
 
 ## Repository layout
