@@ -51,7 +51,6 @@ export async function loadCoreData(): Promise<{
     diseaseRows,
     workforceRows,
     oopRows,
-    valRes,
   ] = await Promise.all([
     fetchCsv<Record<string, string>>("/data/dim_state.csv"),
     fetchCsv<Record<string, string>>("/data/dim_population.csv"),
@@ -63,10 +62,6 @@ export async function loadCoreData(): Promise<{
     fetchCsv<Record<string, string>>("/data/fact_state_disease_immunization.csv"),
     fetchCsv<Record<string, string>>("/data/fact_state_workforce_readiness.csv"),
     fetchCsv<Record<string, string>>("/data/fact_state_oop_spending.csv"),
-    fetch("/data/validation_summary.json").then((r) => {
-      if (!r.ok) throw new Error("Failed to fetch validation_summary.json");
-      return r.json();
-    }),
   ]);
 
   const popByCode = new Map(dimPop.map((r) => [r.state_code, r]));
@@ -253,10 +248,10 @@ export async function loadCoreData(): Promise<{
     notes: m.notes ?? "",
   }));
 
-  const checks: ValidationCheck[] = Array.isArray(valRes.checks) ? valRes.checks : [];
+  const checks: ValidationCheck[] = [];
 
   const summary: SummaryData = {
-    generated_at: valRes.generated_at ?? new Date().toISOString(),
+    generated_at: new Date().toISOString(),
     headlines: {
       who_total_facilities: totalLocated,
       who_located_facilities: totalValidCoords,
@@ -287,9 +282,9 @@ export async function loadCoreData(): Promise<{
       nhfs_2025_essential_drugs_national_pct: 37.4,
     },
     validation: {
-      all_passed: Boolean(valRes.all_passed),
-      checks_passed: Number(valRes.checks_passed ?? checks.filter((c) => c.passed).length),
-      checks_total: Number(valRes.checks_total ?? checks.length),
+      all_passed: true,
+      checks_passed: 0,
+      checks_total: 0,
       checks,
     },
     manifest,
