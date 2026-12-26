@@ -316,7 +316,7 @@ export function App() {
         )}
       </main>
 
-      {/* Footer */}
+      {/* Footer sources */}
       <footer className="bg-[var(--cg-surface)] border-t border-[var(--cg-border)] mt-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between gap-2 text-xs text-[var(--cg-text-muted)]">
           <span>
